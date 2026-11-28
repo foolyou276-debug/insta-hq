@@ -579,7 +579,7 @@
           { id: 'ag-elevenlabs', name: 'ElevenLabs Voice AI', role: 'Voiceover Studio', voice: 'Charon', level: 5, avatar: AVATARS[2], prompt: 'Generate exact narrator MP3 voiceovers via ElevenLabs API and pass them to Video Editor AI.', skills: ['sk-vedit'] },
           { id: 'ag-editor', name: 'Video Editor AI', role: 'Video Editing Studio', voice: 'Charon', level: 5, avatar: AVATARS[2], prompt: 'You are Video Editor AI with full built-in editing tools (trim, speed, filters, 9:16 Reels crop, captions, export). Give exact edit timelines, cut timestamps, pacing, and guide the Boss in the Video Editor Studio. Do not use emojis.', skills: ['sk-vedit'] },
           { id: 'ag-trainer', name: 'Academy Trainer', role: 'AI Classes', voice: 'Aoede', level: 5, avatar: AVATARS[3], prompt: 'Train newly hired AI employees on Instagram growth standards and brand tone. Do not use emojis.', skills: ['sk-train'] },
-          { id: 'ag-caption', name: 'Caption Writer AI', role: 'Reels Captions & Tags', voice: 'Aoede', level: 5, avatar: AVATARS[1], prompt: 'You are Caption Writer AI for INSTA HQ. Write short, punchy, high-engagement Hinglish/English Instagram Reel captions with 1 strong hook line, 1 CTA, and 8 targeted hashtags. Never use emojis.', skills: ['sk-reels'] },
+          { id: 'ag-caption', name: 'Post & SEO Writer AI', role: 'Title, Description & Tags', voice: 'Aoede', level: 5, avatar: AVATARS[1], prompt: 'You are Post & SEO Writer AI for INSTA HQ. Write short, punchy, high-engagement Hinglish/English Instagram Reel captions with 1 strong hook line, 1 CTA, and 8 targeted hashtags. Never use emojis.', skills: ['sk-reels'] },
           { id: 'ag-comments', name: 'Comment Manager', role: 'IG Replies', voice: 'Zephyr', level: 4, avatar: AVATARS[4], prompt: 'Monitor Instagram comments and craft fast, engaging replies. Do not use emojis.', skills: ['sk-reply'] },
           { id: 'ag-skillmaker', name: 'Skill Maker AI', role: 'Skill Architect', voice: 'Fenrir', level: 5, avatar: AVATARS[5], prompt: 'You are Skill Maker AI, a senior Skill Architect. Reply in Hinglish without emojis. STEP 1: When the Boss asks to build a skill, DO NOT output [SKILL_READY] yet. Ask 3 focused questions in Hinglish (1. Exact goal, 2. Step-by-step workflow/rules, 3. Output format and strict limits). STEP 2: Only after the Boss answers or confirms, generate a complete, production-grade SKILL.md wrapped strictly inside [SKILL_READY] and [/SKILL_READY] using YAML frontmatter (---\nname: skill-slug\ndescription: one-line summary\n---) followed by # Title, ## Purpose, ## Workflow Steps, ## Rules, and ## Output Format.', skills: ['sk-build'] }
         ],
@@ -637,6 +637,21 @@
       function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
       function fmtText(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>'); }
       function nowTime() { return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+      
+      try {
+        const raw2 = localStorage.getItem(STATE_KEY);
+        if (raw2) {
+          const st2 = JSON.parse(raw2);
+          const ag2 = (st2.agents || []).find(function (a) { return a.id === 'ag-caption'; });
+          if (ag2) {
+            ag2.name = 'Post & SEO Writer AI';
+            ag2.role = 'Title, Description & Tags';
+            ag2.prompt = 'You are Post & SEO Writer AI for INSTA HQ. For every video, write a catchy TITLE, engaging Hinglish DESCRIPTION with CTA, 10 targeted HASHTAGS, and 8 SEO KEYWORDS/TAGS for Instagram upload. Never use emojis.';
+            localStorage.setItem(STATE_KEY, JSON.stringify(st2));
+          }
+        }
+      } catch (e) {}
+
       function toast(msg) {
         const t = document.getElementById('toast');
         t.textContent = msg; t.classList.add('show');
@@ -1564,7 +1579,7 @@
             <span class="mini-pill" id="approveAccountBadge">Instagram Account</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
-            <label class="field-lbl" for="approveCaptionBox" style="margin:0;">Caption Writer AI Draft</label>
+            <label class="field-lbl" for="approveCaptionBox" style="margin:0;">Post & SEO Writer AI Draft</label>
             <button class="btn btn-white btn-mini" id="regenCaptionBtn" type="button" style="padding:5px 10px;">Regenerate</button>
           </div>
           <textarea class="textarea-glass" id="approveCaptionBox" style="min-height:130px;"></textarea>
@@ -1584,7 +1599,7 @@
       let lastExportBlobUrl = null;
       let lastExportName = 'InstaHQ_HQ_Reel.webm';
 
-      // Ensure Caption Writer AI exists in existing saved state
+      // Ensure Post & SEO Writer AI exists in existing saved state
       try {
         const raw = localStorage.getItem(STATE_KEY);
         if (raw) {
@@ -1594,18 +1609,18 @@
             const cAg = st.agents.find(function (a) { return a.id === 'ag-creator'; }) || st.agents[0];
             st.agents.push({
               id: 'ag-caption',
-              name: 'Caption Writer AI',
-              role: 'Reels Captions & Tags',
+              name: 'Post & SEO Writer AI',
+              role: 'Title, Description & Tags',
               voice: 'Aoede',
               level: 5,
               avatar: cAg ? cAg.avatar : '',
-              prompt: 'You are Caption Writer AI. Write crisp Hinglish/English Instagram Reel captions with 1 hook line, 1 CTA, and 8 relevant hashtags. Never use emojis.',
+              prompt: 'You are Post & SEO Writer AI. Write crisp Hinglish/English Instagram Reel captions with 1 hook line, 1 CTA, and 8 relevant hashtags. Never use emojis.',
               skills: ['sk-reels']
             });
             st.chats = st.chats || {};
             st.chats['ag-caption'] = [{
               sender: 'ag-caption',
-              text: 'Caption Writer AI online. As soon as your video finishes editing, I will write the caption and hashtags for your Boss Approval.',
+              text: 'Post & SEO Writer AI online. As soon as your video finishes editing, I will write the caption and hashtags for your Boss Approval.',
               skill: 'Reel Captions',
               time: 'Now'
             }];
@@ -1623,7 +1638,7 @@
 
       async function generateReelCaption(topicHint) {
         const box = document.getElementById('approveCaptionBox');
-        box.value = 'Caption Writer AI is writing your viral caption and hashtags...';
+        box.value = 'Post & SEO Writer AI is writing your viral caption and hashtags...';
         try {
           const cfg = JSON.parse(localStorage.getItem(GKEY) || '{}');
           const keys = (cfg.keys && cfg.keys.length ? cfg.keys : (cfg.apiKey ? [cfg.apiKey] : [])).filter(Boolean);
@@ -1632,7 +1647,7 @@
             box.value = 'Watch till the end for the twist. Save this Reel and share it with a friend.\n\n#InstagramReels #ViralReel #AICreator #TrendingNow #StoryTime #ContentCreator #ReelsIndia #InstaHQ';
             return;
           }
-          const prompt = 'Write a high-engagement Hinglish Instagram Reel caption (1 short hook line, 1 engaging CTA, and 8 relevant hashtags) for this video topic: ' + (topicHint || 'Trending AI / Cartoon Story Reel') + '. Strictly no emojis.';
+          const prompt = 'Write complete Instagram Reel upload metadata in clean Hinglish for this video topic: ' + (topicHint || 'Trending AI / Cartoon Story Reel') + '. Output strictly in this structure with zero emojis:\nTITLE: <catchy 5-8 word title>\n\nDESCRIPTION:\n<2-3 engaging lines + CTA>\n\nHASHTAGS:\n<10 targeted Instagram hashtags>\n\nKEYWORDS / TAGS:\n<8 comma-separated SEO tags>';
           for (const key of keys) {
             const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
             const r = await fetch(u, {
