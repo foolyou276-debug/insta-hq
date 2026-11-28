@@ -489,6 +489,52 @@
     </div>
   </div>
 
+
+  <script id="preinstall-cartoon-short-skill">
+    (function () {
+      const SKILL_ID = 'sk-cartoon-audio-short';
+      const SKILL_NAME = 'cartoon-audio-short';
+      const SKILL_CONTENT =
+        'name: cartoon-audio-short\n' +
+        'description: Make a vertical 1080x1920 30fps animated cartoon short (idea -> script -> voiceover -> shot plan -> MP4 with music & SFX at 50% of voice level).\n\n' +
+        'RULES:\n' +
+        '- Stories, characters, and shots must be 100% original. No real named living people, brand mascots, or logos.\n' +
+        '- No captions unless the Boss asks. Diegetic text is allowed and must not be mirrored.\n' +
+        '- Never edit or re-time the voiceover; picture is timed to voice with reactions landing 0-3 frames before their word.\n' +
+        '- Audio levels: music bed at 50% of voice (-6 dB gated RMS) and SFX at <=50% capped at 0.7x voice peak.\n\n' +
+        'STAGE 1 (INTAKE - ALWAYS FIRST):\n' +
+        'Ask: "Where are you starting from?" (1) Voiceover ready, (2) Script ready, need voiceover, or (3) Need 10 video ideas and a script. Also ask target length (default 20-30s; up to 45-60s).\n\n' +
+        'STAGE 2 (10 VIDEO IDEAS):\n' +
+        'Provide exactly 10 numbered original ideas across eras/themes. Each idea includes: Title (5-8 words), Hook line (paradox stated as fact), Twist (one-line ironic payoff), Why it animates well (2-3 visual moments), and True or legend status.\n\n' +
+        'STAGE 3 (SCRIPT):\n' +
+        'Write spoken narration only (~3.7 words/sec: 20s=75w, 30s=110w, 60s=220w). Formula: Hook -> Setting -> Escalation (2-4 beats + exaggeration joke) -> Pivot ("But when...") -> Short ironic twist payoff. Provide word count, estimated length, one-paragraph visual plan, and narrator recording tips (steady warm voice, 1.05-1.1x speed, natural pauses, no music).\n\n' +
+        'STAGE 4 (SHOT PLAN & PRODUCTION):\n' +
+        'Build a shot-by-shot PLAN table (frames, spoken words, setting, lighting, camera move, 2D bean-head card poses/expressions, SFX cue). Frame 0 is the hook image; twist line gets a music-stop sting + push-in. Guide rendering at 1080x1920 30fps with smooth gliding cameras, idle motion, and -14 LUFS / -1 dBFS final loudness.';
+
+      try {
+        const key = 'insta_hq_v6_custom_dps';
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const st = JSON.parse(raw);
+          st.skills = st.skills || [];
+          const existing = st.skills.find(function (s) { return s.id === SKILL_ID; });
+          if (!existing) {
+            st.skills.unshift({ id: SKILL_ID, name: SKILL_NAME, uploaded: true, content: SKILL_CONTENT });
+          } else {
+            existing.content = SKILL_CONTENT;
+          }
+          const creator = (st.agents || []).find(function (a) { return a.id === 'ag-creator'; });
+          if (creator) {
+            creator.skills = creator.skills || [];
+            if (creator.skills.indexOf(SKILL_ID) === -1) creator.skills.unshift(SKILL_ID);
+            creator.prompt = 'You are Video Creator AI. Whenever the Boss asks to make any video or short, ALWAYS follow your assigned cartoon-audio-short skill step by step (Stage 1 Intake -> Stage 2 10 Ideas -> Stage 3 Script -> Stage 4 Shot Plan). Reply in clear Hinglish without emojis.';
+          }
+          localStorage.setItem(key, JSON.stringify(st));
+        }
+      } catch (e) {}
+    })();
+  </script>
+
   <script>
     (function () {
       const STORAGE_KEY = 'insta_hq_v6_custom_dps';
@@ -517,6 +563,7 @@
         igAccounts: [],
         skills: [
           { id: 'sk-obscura', name: 'Obscura Search (Rust)', uploaded: false, content: '' },
+          { id: 'sk-cartoon-audio-short', name: 'cartoon-audio-short', uploaded: true, content: 'Follow cartoon-audio-short workflow: Stage 1 Intake -> Stage 2 10 Original Ideas (Title, Hook, Twist, Visuals, True/Legend) -> Stage 3 Narration Script (~3.7 words/sec) + Visual Plan + Recording Tips -> Stage 4 Shot Plan (1080x1920 30fps, 2D bean-head cards in 3D world, music/SFX at 50% of voice).' },
           { id: 'sk-reels', name: 'Reel Script & Hooks', uploaded: false, content: '' },
           { id: 'sk-vedit', name: 'Video Edit Suite', uploaded: false, content: 'Built-in Video Editor tools: trim, speed ramp, color filters, 9:16 Reels crop, text hook overlays, and export.' },
           { id: 'sk-train', name: 'AI Coach Drill', uploaded: false, content: '' },
@@ -525,7 +572,7 @@
         ],
         agents: [
           { id: 'ag-researcher', name: 'Researcher AI', role: 'Trends & Algorithm', voice: 'Kore', level: 4, avatar: AVATARS[0], prompt: 'Use Obscura web search to find the latest Instagram algorithm signals, viral hooks, and trending audio. Do not use emojis.', skills: ['sk-obscura'] },
-          { id: 'ag-creator', name: 'Video Creator AI', role: 'Content Creator', voice: 'Puck', level: 5, avatar: AVATARS[1], prompt: 'Turn ideas into high-retention Instagram Reel scripts, shot lists, and captions. Do not use emojis.', skills: ['sk-reels'] },
+          { id: 'ag-creator', name: 'Video Creator AI', role: 'Content Creator', voice: 'Puck', level: 5, avatar: AVATARS[1], prompt: 'Turn ideas into high-retention Instagram Reel scripts, shot lists, and captions. Do not use emojis.', skills: ['sk-cartoon-audio-short', 'sk-reels'] },
           { id: 'ag-editor', name: 'Video Editor AI', role: 'Video Editing Studio', voice: 'Charon', level: 5, avatar: AVATARS[2], prompt: 'You are Video Editor AI with full built-in editing tools (trim, speed, filters, 9:16 Reels crop, captions, export). Give exact edit timelines, cut timestamps, pacing, and guide the Boss in the Video Editor Studio. Do not use emojis.', skills: ['sk-vedit'] },
           { id: 'ag-trainer', name: 'Academy Trainer', role: 'AI Classes', voice: 'Aoede', level: 5, avatar: AVATARS[3], prompt: 'Train newly hired AI employees on Instagram growth standards and brand tone. Do not use emojis.', skills: ['sk-train'] },
           { id: 'ag-comments', name: 'Comment Manager', role: 'IG Replies', voice: 'Zephyr', level: 4, avatar: AVATARS[4], prompt: 'Monitor Instagram comments and craft fast, engaging replies. Do not use emojis.', skills: ['sk-reply'] },
