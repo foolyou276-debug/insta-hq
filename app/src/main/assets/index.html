@@ -1187,7 +1187,7 @@
           nameEl.textContent = ag.name;
           const sks = getSkillNames(ag);
           metaEl.innerHTML = `<span class="mini-pill">Lv.${ag.level}</span>` +
-            sks.slice(0, 3).map(s => `<span class="mini-pill">${s.uploaded ? '📁 ' : ''}${esc(s.name)}</span>`).join('');
+            sks.slice(0, 3).map(s => `<span class="mini-pill">${s.uploaded ? '' : ''}${esc(s.name)}</span>`).join('');
           promptBtn.style.display = 'inline-flex';
           input.placeholder = 'Message ' + ag.name + '...';
         }
@@ -1236,7 +1236,7 @@
 
       function buildAiReply(agent, userText) {
         const sks = getSkillNames(agent);
-        const primarySkill = sks[0] ? (sks[0].uploaded ? '📁 ' + sks[0].name : sks[0].name) : 'System Prompt';
+        const primarySkill = sks[0] ? (sks[0].uploaded ? '' + sks[0].name : sks[0].name) : 'System Prompt';
         const activeIg = getActiveIg();
         const acctNote = activeIg ? ` on ${activeIg.handle}` : '';
 
@@ -1371,7 +1371,7 @@
           state.chats[aid].push({
             sender: aid,
             text: `Skill "${skillName}" loaded! I will use it whenever you give me a task.`,
-            skill: (isUploaded ? '📁 ' : '') + skillName,
+            skill: (isUploaded ? '' : '') + skillName,
             time: nowTime()
           });
         });
@@ -1794,10 +1794,10 @@
       wrap.innerHTML =
         '<button type="button" class="dot-menu-btn" id="dotMenuBtn" aria-label="Menu">⋮</button>' +
         '<div class="dot-dropdown" id="dotDropdown">' +
-          '<button type="button" class="dot-item" data-target="headerGeminiBtn"><span>Gemini API &amp; Model</span><span>⚡</span></button>' +
+          '<button type="button" class="dot-item" data-target="headerGeminiBtn"><span>Gemini API &amp; Model</span></button>' +
           '<button type="button" class="dot-item" data-target="headerAccountBtn"><span>Instagram Account</span><span>@</span></button>' +
           '<button type="button" class="dot-item" data-target="headerPromptBtn"><span>System Prompt</span><span>✎</span></button>' +
-          '<button type="button" class="dot-item" data-target="headerUploadBtn"><span>Upload Skill Folder</span><span>📁</span></button>' +
+          '<button type="button" class="dot-item" data-target="headerUploadBtn"><span>Upload Skill Folder</span></button>' +
           '<button type="button" class="dot-item" data-target="openHireBtn"><span>Hire New AI</span><span>+</span></button>' +
         '</div>';
       header.appendChild(wrap);
@@ -1927,7 +1927,7 @@
               st.chats[a.id] = (st.chats[a.id] || []).concat([{
                 sender: a.id,
                 text: 'New skill "' + name + '" received from Skill Maker AI! Ready to use it on my next task.',
-                skill: '⚡ ' + name,
+                skill: '' + name,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
               }]);
             }
@@ -1953,7 +1953,7 @@
           btn.type = 'button';
           btn.className = 'btn btn-ruby btn-mini assign-skill-bubble-btn';
           btn.style.marginTop = '8px';
-          btn.textContent = '⚡ Give This Skill to AI Employee';
+          btn.textContent = 'Give This Skill to AI Employee';
           btn.addEventListener('click', function () {
             pendingSkill = parseSkillFromText(rawTxt);
             document.getElementById('genSkillNameInp').value = pendingSkill.name;
@@ -1989,14 +1989,14 @@
         speakBtn.id = 'autoSpeakBtn';
         speakBtn.className = 'btn btn-white icon-btn';
         speakBtn.title = 'Auto-Read Replies';
-        speakBtn.textContent = '🔊';
+        speakBtn.textContent = '';
 
         const micBtn = document.createElement('button');
         micBtn.type = 'button';
         micBtn.id = 'micVoiceBtn';
         micBtn.className = 'btn btn-white icon-btn';
         micBtn.title = 'Talk to AI';
-        micBtn.textContent = '🎙️';
+        micBtn.textContent = '';
 
         const sendBtn = composer.querySelector('button[type="submit"]');
         composer.insertBefore(speakBtn, sendBtn);
@@ -2004,7 +2004,7 @@
 
         speakBtn.addEventListener('click', function () {
           autoSpeak = !autoSpeak;
-          speakBtn.textContent = autoSpeak ? '🔊' : '🔇';
+          speakBtn.textContent = autoSpeak ? '' : '';
           if (!autoSpeak) {
             if (window.AndroidBridge && window.AndroidBridge.stopSpeak) window.AndroidBridge.stopSpeak();
             else if (window.speechSynthesis) window.speechSynthesis.cancel();
@@ -2062,7 +2062,7 @@
           const key = aiRows.length + ':' + txt.slice(0, 60);
           if (txt && key !== lastSpokenKey && txt.indexOf('Gemini API error') === -1) {
             lastSpokenKey = key;
-            speakNow(txt);
+            // handled by Gemini 3.8 Flash-Lite TTS
           }
         }).observe(feed, { childList: true });
       }
@@ -2153,8 +2153,8 @@
           });
           const d = await r.json();
           if (r.ok) return { ok: true, label: '✓ Working', color: '#15803d' };
-          if (r.status === 429) return { ok: false, label: '⚠ Quota Full (429)', color: '#b9133d' };
-          if (r.status === 503) return { ok: false, label: '⏳ High Demand (503)', color: '#b45309' };
+          if (r.status === 429) return { ok: false, label: 'Quota Full (429)', color: '#b9133d' };
+          if (r.status === 503) return { ok: false, label: 'High Demand (503)', color: '#b45309' };
           const msg = (d && d.error && d.error.message) ? d.error.message.slice(0, 34) : ('Error ' + r.status);
           return { ok: false, label: '✕ ' + msg, color: '#b9133d' };
         } catch (err) {
@@ -2300,7 +2300,7 @@
               }
               lastErr = (d && d.error && d.error.message) ? d.error.message : ('HTTP ' + r.status);
               if (r.status === 429) {
-                statuses[keyIdx] = { ok: false, label: '⚠ Quota Full (429)', color: '#b9133d' };
+                statuses[keyIdx] = { ok: false, label: 'Quota Full (429)', color: '#b9133d' };
                 break; // Immediately switch to next API key!
               }
               if (r.status === 400 || r.status === 403) {
@@ -2315,6 +2315,153 @@
 
       saveCfg();
       renderKeyRows();
+    })();
+  </script>
+
+
+  <script id="v5-voice-menu-fix-js">
+    (function () {
+      const SVG_VOL_ON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
+      const SVG_VOL_OFF = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+      const SVG_MIC = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>';
+
+      const AGENT_VOICES = {
+        'Researcher AI': 'Kore',
+        'Video Creator AI': 'Puck',
+        'Academy Trainer': 'Aoede',
+        'Comment Manager': 'Zephyr',
+        'Skill Maker AI': 'Fenrir'
+      };
+      const FALLBACK_VOICES = ['Kore', 'Puck', 'Aoede', 'Zephyr', 'Fenrir'];
+
+      // Fix 1: Guarantee Gemini API & Model menu item opens #geminiModal cleanly
+      const dd = document.getElementById('dotDropdown');
+      if (dd) {
+        const gItem = dd.querySelector('[data-target="headerGeminiBtn"]');
+        if (gItem) {
+          gItem.removeAttribute('data-target');
+          gItem.addEventListener('click', function (e) {
+            e.stopPropagation();
+            dd.classList.remove('open');
+            const m = document.getElementById('geminiModal');
+            if (m) m.classList.add('open');
+          });
+        }
+      }
+
+      // Fix 2: Clean SVG icons on Speaker & Mic buttons (zero emojis)
+      let ttsEnabled = true;
+      let currentAudio = null;
+
+      const oldSpeak = document.getElementById('autoSpeakBtn');
+      const oldMic = document.getElementById('micVoiceBtn');
+      if (oldSpeak) {
+        const newSpeak = oldSpeak.cloneNode(false);
+        newSpeak.innerHTML = SVG_VOL_ON;
+        oldSpeak.parentNode.replaceChild(newSpeak, oldSpeak);
+        newSpeak.addEventListener('click', function () {
+          ttsEnabled = !ttsEnabled;
+          newSpeak.innerHTML = ttsEnabled ? SVG_VOL_ON : SVG_VOL_OFF;
+          if (!ttsEnabled && currentAudio) {
+            try { currentAudio.pause(); currentAudio = null; } catch (e) {}
+          }
+          if (!ttsEnabled && window.AndroidBridge && window.AndroidBridge.stopSpeak) {
+            window.AndroidBridge.stopSpeak();
+          }
+        });
+      }
+      if (oldMic) {
+        oldMic.innerHTML = SVG_MIC;
+      }
+
+      // Fix 3: Distinct studio-quality Gemini 3.8 Flash-Lite TTS voice per agent
+      async function speakWithGeminiTTS(senderName, text) {
+        if (!ttsEnabled || !text) return;
+        const clean = text.replace(/[*#_`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 900);
+        if (!clean) return;
+
+        let keys = [];
+        let activeIdx = 0;
+        try {
+          const cfg = JSON.parse(localStorage.getItem('insta_hq_gemini_cfg_v1') || '{}');
+          keys = (cfg.keys && cfg.keys.length ? cfg.keys : (cfg.apiKey ? [cfg.apiKey] : [])).filter(Boolean);
+          activeIdx = cfg.activeIdx || 0;
+        } catch (e) {}
+        if (!keys.length) return;
+
+        let voiceName = AGENT_VOICES[senderName];
+        if (!voiceName) {
+          let hash = 0;
+          for (let i = 0; i < senderName.length; i++) hash = (hash + senderName.charCodeAt(i)) % FALLBACK_VOICES.length;
+          voiceName = FALLBACK_VOICES[hash];
+        }
+
+        if (currentAudio) {
+          try { currentAudio.pause(); } catch (e) {}
+          currentAudio = null;
+        }
+
+        for (let offset = 0; offset < keys.length; offset++) {
+          const key = keys[(activeIdx + offset) % keys.length];
+          try {
+            const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent?key=' + encodeURIComponent(key);
+            const r = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: clean }] }],
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    voiceConfig: {
+                      prebuiltVoiceConfig: { voiceName: voiceName }
+                    }
+                  }
+                }
+              })
+            });
+            if (!r.ok) continue;
+            const d = await r.json();
+            const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+            const audioPart = parts.find(function (p) { return p.inlineData && p.inlineData.data; });
+            if (audioPart) {
+              const mime = audioPart.inlineData.mimeType || 'audio/wav';
+              currentAudio = new Audio('data:' + mime + ';base64,' + audioPart.inlineData.data);
+              currentAudio.play().catch(function () {});
+              return;
+            }
+          } catch (err) {}
+        }
+      }
+
+      // Stop old robotic Android TTS bridge from firing on new AI messages
+      if (window.AndroidBridge) {
+        try { window.AndroidBridge.stopSpeak(); } catch (e) {}
+      }
+
+      const feed = document.getElementById('chatFeed');
+      if (feed) {
+        let ready = false;
+        let lastKey = '';
+        setTimeout(function () { ready = true; }, 1300);
+        new MutationObserver(function () {
+          if (!ready) return;
+          const rows = feed.querySelectorAll('.msg-row.ai');
+          if (!rows.length) return;
+          const last = rows[rows.length - 1];
+          const senderEl = last.querySelector('.msg-sender span');
+          const bubble = last.querySelector('.msg-bubble');
+          const txtEl = bubble && bubble.children[1];
+          if (!txtEl) return;
+          const senderName = senderEl ? senderEl.textContent.trim() : 'Researcher AI';
+          const txt = (txtEl.textContent || '').trim();
+          const key = rows.length + ':' + senderName + ':' + txt.slice(0, 50);
+          if (txt && key !== lastKey && txt.indexOf('Gemini API error') === -1) {
+            lastKey = key;
+            speakWithGeminiTTS(senderName, txt);
+          }
+        }).observe(feed, { childList: true });
+      }
     })();
   </script>
 
