@@ -146,7 +146,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "INSTA HQ Exports", NotificationManager.IMPORTANCE_DEFAULT);
+            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "INSTA RX Exports", NotificationManager.IMPORTANCE_DEFAULT);
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);
         }
@@ -159,8 +159,8 @@ public class MainActivity extends AppCompatActivity {
         }
         NotificationCompat.Builder nb = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("INSTA HQ Export Complete")
-                .setContentText("Saved to Downloads/InstaHQ/" + filename)
+                .setContentTitle("INSTA RX Export Complete")
+                .setContentText("Saved to Downloads/InstaRX/" + filename)
                 .setAutoCancel(true);
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) nm.notify((int) (System.currentTimeMillis() % 10000), nb.build());
@@ -196,7 +196,7 @@ public class MainActivity extends AppCompatActivity {
                 Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
-                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to INSTA HQ AI");
+                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to INSTA RX AI");
                 try {
                     startActivityForResult(intent, VOICE_REQ);
                 } catch (Exception e) {
@@ -241,7 +241,7 @@ public class MainActivity extends AppCompatActivity {
                     ContentValues cv = new ContentValues();
                     cv.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
                     cv.put(MediaStore.MediaColumns.MIME_TYPE, mimeType != null ? mimeType : "application/octet-stream");
-                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/InstaHQ");
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/InstaRX");
                     Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
                     if (uri != null) {
                         try (OutputStream os = getContentResolver().openOutputStream(uri)) {
@@ -250,7 +250,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
                 runOnUiThread(() -> {
-                    Toast.makeText(MainActivity.this, "Saved to Downloads/InstaHQ/" + filename, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Saved to Downloads/InstaRX/" + filename, Toast.LENGTH_SHORT).show();
                     notifyExportDone(filename);
                 });
             } catch (Exception e) {

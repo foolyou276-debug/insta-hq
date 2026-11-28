@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>INSTA HQ — AI Media Studio</title>
+  <title>INSTA RX — AI Media Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -331,8 +331,8 @@
 </head>
 <body>
   <div id="instaHqSplash" aria-hidden="true">
-    <div class="splash-crest">HQ</div>
-    <div class="splash-title">INSTA HQ</div>
+    <div class="splash-crest">RX</div>
+    <div class="splash-title">INSTA RX</div>
     <div class="splash-sub">AI Social Media Studio</div>
     <div class="splash-bar"><div class="splash-bar-fill"></div></div>
   </div>
@@ -346,7 +346,7 @@
           <div class="logo-gem" aria-hidden="true">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="19" height="19" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1"></circle></svg>
           </div>
-          <span class="brand-title serif">INSTA HQ</span>
+          <span class="brand-title serif">INSTA RX</span>
         </div>
         <span class="mini-pill-ok">API Ready</span>
       </div>
@@ -719,7 +719,7 @@
           { id: 'ag-elevenlabs', name: 'ElevenLabs Voice AI', role: 'Voiceover Studio', voice: 'Charon', level: 5, avatar: AVATARS[2], prompt: 'Generate exact narrator MP3 voiceovers via ElevenLabs API and pass them to Video Editor AI.', skills: ['sk-vedit'] },
           { id: 'ag-editor', name: 'Video Editor AI', role: 'Video Editing Studio', voice: 'Charon', level: 5, avatar: AVATARS[2], prompt: 'You are Video Editor AI with full built-in editing tools (trim, speed, filters, 9:16 Reels crop, captions, export). Give exact edit timelines, cut timestamps, pacing, and guide the Boss in the Video Editor Studio. Do not use emojis.', skills: ['sk-vedit'] },
           { id: 'ag-trainer', name: 'Academy Trainer', role: 'AI Classes', voice: 'Aoede', level: 5, avatar: AVATARS[3], prompt: 'Train newly hired AI employees on Instagram growth standards and brand tone. Do not use emojis.', skills: ['sk-train'] },
-          { id: 'ag-caption', name: 'Post & SEO Writer AI', role: 'Title, Description & Tags', voice: 'Aoede', level: 5, avatar: AVATARS[1], prompt: 'You are Post & SEO Writer AI for INSTA HQ. Write short, punchy, high-engagement Hinglish/English Instagram Reel captions with 1 strong hook line, 1 CTA, and 8 targeted hashtags. Never use emojis.', skills: ['sk-reels'] },
+          { id: 'ag-caption', name: 'Post & SEO Writer AI', role: 'Title, Description & Tags', voice: 'Aoede', level: 5, avatar: AVATARS[1], prompt: 'You are Post & SEO Writer AI for INSTA RX. Write short, punchy, high-engagement Hinglish/English Instagram Reel captions with 1 strong hook line, 1 CTA, and 8 targeted hashtags. Never use emojis.', skills: ['sk-reels'] },
           { id: 'ag-comments', name: 'Comment Manager', role: 'IG Replies', voice: 'Zephyr', level: 4, avatar: AVATARS[4], prompt: 'Monitor Instagram comments and craft fast, engaging replies. Do not use emojis.', skills: ['sk-reply'] },
           { id: 'ag-skillmaker', name: 'Skill Maker AI', role: 'Skill Architect', voice: 'Fenrir', level: 5, avatar: AVATARS[5], prompt: 'You are Skill Maker AI, a senior Skill Architect. Reply in Hinglish without emojis. STEP 1: When the Boss asks to build a skill, DO NOT output [SKILL_READY] yet. Ask 3 focused questions in Hinglish (1. Exact goal, 2. Step-by-step workflow/rules, 3. Output format and strict limits). STEP 2: Only after the Boss answers or confirms, generate a complete, production-grade SKILL.md wrapped strictly inside [SKILL_READY] and [/SKILL_READY] using YAML frontmatter (---\nname: skill-slug\ndescription: one-line summary\n---) followed by # Title, ## Purpose, ## Workflow Steps, ## Rules, and ## Output Format.', skills: ['sk-build'] }
         ],
@@ -786,7 +786,7 @@
           if (ag2) {
             ag2.name = 'Post & SEO Writer AI';
             ag2.role = 'Title, Description & Tags';
-            ag2.prompt = 'You are Post & SEO Writer AI for INSTA HQ. For every video, write a catchy TITLE, engaging Hinglish DESCRIPTION with CTA, 10 targeted HASHTAGS, and 8 SEO KEYWORDS/TAGS for Instagram upload. Never use emojis.';
+            ag2.prompt = 'You are Post & SEO Writer AI for INSTA RX. For every video, write a catchy TITLE, engaging Hinglish DESCRIPTION with CTA, 10 targeted HASHTAGS, and 8 SEO KEYWORDS/TAGS for Instagram upload. Never use emojis.';
             localStorage.setItem(STATE_KEY, JSON.stringify(st2));
           }
         }
@@ -885,7 +885,7 @@
       function renderRoster() {
         const el = document.getElementById('rosterList');
         const hqBtn = '<button class="roster-btn ' + (state.activeChat === 'hq' ? 'active' : '') + '" type="button" data-chat="hq">' +
-          '<div class="avatar-wrap"><div class="hq-avatar-stack">HQ</div><span class="online-dot"></span></div>' +
+          '<div class="avatar-wrap"><div class="hq-avatar-stack">RX</div><span class="online-dot"></span></div>' +
           '<div class="roster-info"><div class="roster-name">Company HQ</div><div class="roster-role">All ' + state.agents.length + ' AI Bots</div></div></button>';
         el.innerHTML = hqBtn + state.agents.map(function (a) {
           return '<button class="roster-btn ' + (state.activeChat === a.id ? 'active' : '') + '" type="button" data-chat="' + a.id + '">' +
@@ -904,7 +904,7 @@
         const ig = getActiveIg();
 
         if (state.activeChat === 'hq') {
-          av.innerHTML = '<div class="hq-avatar-stack" style="width:32px;height:32px;">HQ</div>';
+          av.innerHTML = '<div class="hq-avatar-stack" style="width:32px;height:32px;">RX</div>';
           nm.textContent = 'Company HQ';
           sub.textContent = ig ? ('Active IG: ' + ig.handle) : (state.agents.length + ' AI Online');
           edBtn.style.display = 'none';
@@ -1334,7 +1334,7 @@
       });
       document.getElementById('exportChatBtn').addEventListener('click', function () {
         const raw = localStorage.getItem(STORAGE_KEY) || '{}';
-        const fn = 'InstaHQ_Backup_' + Date.now() + '.json';
+        const fn = 'InstaRX_Backup_' + Date.now() + '.json';
         if (window.AndroidBridge && window.AndroidBridge.saveToDownloads) window.AndroidBridge.saveToDownloads(fn, 'application/json', raw);
       });
 
@@ -1381,7 +1381,7 @@
           const blob = new Blob(chunks, { type: 'video/webm' });
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
-          a.download = 'InstaHQ_Reel_' + Date.now() + '.webm';
+          a.download = 'InstaRX_Reel_' + Date.now() + '.webm';
           a.click();
           document.getElementById('vedStatus').textContent = 'Export complete.';
           toast('Edited Reel exported');
@@ -1686,7 +1686,7 @@
                 '<audio controls src="' + blobUrl + '" style="width:100%;margin-top:8px;height:36px;"></audio>' +
                 '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">' +
                   '<button type="button" class="btn btn-ruby btn-mini send-el-to-ed" style="padding:6px 11px;">Send Voice to Video Editor</button>' +
-                  '<a class="btn btn-white btn-mini" href="' + blobUrl + '" download="InstaHQ_Voiceover_' + Date.now() + '.mp3" style="padding:6px 11px;text-decoration:none;">Download MP3</a>' +
+                  '<a class="btn btn-white btn-mini" href="' + blobUrl + '" download="InstaRX_Voiceover_' + Date.now() + '.mp3" style="padding:6px 11px;text-decoration:none;">Download MP3</a>' +
                 '</div>' +
               '</div>';
             statusDiv.querySelector('.send-el-to-ed').addEventListener('click', function () {
@@ -1738,7 +1738,7 @@
       const STATE_KEY = 'insta_hq_v6_custom_dps';
       const GKEY = 'insta_hq_gemini_cfg_v1';
       let lastExportBlobUrl = null;
-      let lastExportName = 'InstaHQ_HQ_Reel.webm';
+      let lastExportName = 'InstaRX_HQ_Reel.webm';
 
       // Ensure Post & SEO Writer AI exists in existing saved state
       try {
@@ -1785,7 +1785,7 @@
           const keys = (cfg.keys && cfg.keys.length ? cfg.keys : (cfg.apiKey ? [cfg.apiKey] : [])).filter(Boolean);
           const model = cfg.model || 'gemini-3.8-flash';
           if (!keys.length) {
-            box.value = 'Watch till the end for the twist. Save this Reel and share it with a friend.\n\n#InstagramReels #ViralReel #AICreator #TrendingNow #StoryTime #ContentCreator #ReelsIndia #InstaHQ';
+            box.value = 'Watch till the end for the twist. Save this Reel and share it with a friend.\n\n#InstagramReels #ViralReel #AICreator #TrendingNow #StoryTime #ContentCreator #ReelsIndia #InstaRX';
             return;
           }
           const prompt = 'Write complete Instagram Reel upload metadata in clean Hinglish for this video topic: ' + (topicHint || 'Trending AI / Cartoon Story Reel') + '. Output strictly in this structure with zero emojis:\nTITLE: <catchy 5-8 word title>\n\nDESCRIPTION:\n<2-3 engaging lines + CTA>\n\nHASHTAGS:\n<10 targeted Instagram hashtags>\n\nKEYWORDS / TAGS:\n<8 comma-separated SEO tags>';
@@ -1803,7 +1803,7 @@
             if (txt) { box.value = txt; return; }
           }
         } catch (err) {}
-        box.value = 'Watch till the end. Save and share this Reel.\n\n#Reels #Viral #Trending #AICreator #InstaHQ';
+        box.value = 'Watch till the end. Save and share this Reel.\n\n#Reels #Viral #Trending #AICreator #InstaRX';
       }
 
       function openBossApproval(blobUrl, filename) {
@@ -1853,7 +1853,7 @@
             const blob = new Blob(chunks, { type: 'video/webm' });
             const url = URL.createObjectURL(blob);
             document.getElementById('vedStatus').textContent = 'High-Quality Reel ready for Boss Approval.';
-            openBossApproval(url, 'InstaHQ_HQ_Reel_' + Date.now() + '.webm');
+            openBossApproval(url, 'InstaRX_HQ_Reel_' + Date.now() + '.webm');
           };
           document.getElementById('vedStatus').textContent = 'Rendering 1080p High-Quality Reel...';
           rec.start();
@@ -1885,7 +1885,7 @@
           a.click();
         }
         if (window.AndroidBridge && window.AndroidBridge.saveToDownloads) {
-          window.AndroidBridge.saveToDownloads('InstaHQ_Caption_' + Date.now() + '.txt', 'text/plain', caption);
+          window.AndroidBridge.saveToDownloads('InstaRX_Caption_' + Date.now() + '.txt', 'text/plain', caption);
         }
         document.getElementById('approvalModal').classList.remove('open');
         toast('Approved: HQ Reel saved & caption copied for Instagram upload');
@@ -1934,7 +1934,7 @@
         if (window.AndroidBridge && window.AndroidBridge.updateProgressNotification) {
           const doneTxt = doneAgents.length ? ('Done: ' + doneAgents.join(', ')) : label;
           window.AndroidBridge.updateProgressNotification(
-            isDone ? 'INSTA HQ — All Tasks Done (100%)' : ('INSTA HQ — Working (' + pct + '%)'),
+            isDone ? 'INSTA RX — All Tasks Done (100%)' : ('INSTA RX — Working (' + pct + '%)'),
             doneTxt,
             pct,
             100,
