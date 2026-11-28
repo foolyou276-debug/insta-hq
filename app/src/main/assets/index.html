@@ -2069,5 +2069,254 @@
     })();
   </script>
 
+
+  <script id="multi-gemini-key-pool-js">
+    (function () {
+      const GKEY = 'insta_hq_gemini_cfg_v1';
+      let gcfg = { apiKey: '', keys: [], activeIdx: 0, model: 'gemini-3.8-flash' };
+      try {
+        const r = localStorage.getItem(GKEY);
+        if (r) gcfg = Object.assign(gcfg, JSON.parse(r));
+      } catch (e) {}
+      if (!Array.isArray(gcfg.keys)) gcfg.keys = [];
+      if (gcfg.apiKey && gcfg.keys.indexOf(gcfg.apiKey) === -1) {
+        gcfg.keys.unshift(gcfg.apiKey);
+      }
+      gcfg.keys = gcfg.keys.filter(Boolean);
+      if (!gcfg.keys.length) gcfg.keys = [''];
+      if (typeof gcfg.activeIdx !== 'number' || gcfg.activeIdx >= gcfg.keys.length) gcfg.activeIdx = 0;
+
+      const statuses = {};
+
+      function saveCfg() {
+        const cleaned = gcfg.keys.map(function (k) { return (k || '').trim(); }).filter(Boolean);
+        gcfg.apiKey = cleaned[gcfg.activeIdx] || cleaned[0] || '';
+        const toStore = {
+          apiKey: gcfg.apiKey,
+          keys: cleaned,
+          activeIdx: gcfg.activeIdx < cleaned.length ? gcfg.activeIdx : 0,
+          model: gcfg.model
+        };
+        try { localStorage.setItem(GKEY, JSON.stringify(toStore)); } catch (e) {}
+        const b = document.getElementById('headerGeminiBtn');
+        if (b) b.textContent = cleaned.length ? ('Gemini (' + cleaned.length + ')') : 'Gemini API';
+      }
+
+      function toast(msg) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 2500);
+      }
+
+      // Rebuild Gemini Modal body with Multi-Key + Test + Add (+) UI
+      const form = document.getElementById('geminiForm');
+      if (form) {
+        form.innerHTML =
+          '<div class="modal-head">' +
+            '<h3 class="serif" style="font-size:20px;">Gemini Multi-API Manager &amp; Tester</h3>' +
+            '<button class="btn btn-white icon-btn" id="closeGeminiModal2" type="button" aria-label="Close">✕</button>' +
+          '</div>' +
+          '<label class="field-lbl" for="geminiModelSelect2">Latest Gemini Model</label>' +
+          '<select class="input-glass" id="geminiModelSelect2">' +
+            '<option value="gemini-3.8-flash">Gemini 3.8 Flash (Latest Stable • Free Tier)</option>' +
+            '<option value="gemini-3.6-flash">Gemini 3.6 Flash (Fast • Free Tier)</option>' +
+            '<option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Ultra Fast • Free Tier)</option>' +
+            '<option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (Backup • Free Tier)</option>' +
+            '<option value="gemini-4-argon">Gemini 4 Argon (Paid Tier)</option>' +
+            '<option value="gemini-4-carbon">Gemini 4 Carbon (Paid Tier)</option>' +
+          '</select>' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:8px; flex-wrap:wrap;">' +
+            '<span class="field-lbl" style="margin:0;">API Keys Pool (Auto-Switches on Limit)</span>' +
+            '<div style="display:flex; gap:6px;">' +
+              '<button class="btn btn-white btn-mini" id="testAllKeysBtn" type="button">Test All</button>' +
+              '<button class="btn btn-ruby btn-mini" id="addKeyRowBtn" type="button">+ Add API Key</button>' +
+            '</div>' +
+          '</div>' +
+          '<div id="apiKeyRowsWrap" style="display:flex; flex-direction:column; gap:8px; margin-top:8px; flex:1; overflow-y:auto;"></div>' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; flex-wrap:wrap;">' +
+            '<button class="btn btn-white" id="exportChatBtn2" type="button">Export Chat</button>' +
+            '<button class="btn btn-ruby" type="submit">Save All Keys</button>' +
+          '</div>';
+      }
+
+      async function pingSingleKey(apiKey, modelName) {
+        if (!apiKey || !apiKey.trim()) return { ok: false, label: 'Empty Key', color: '#845460' };
+        const m = modelName || gcfg.model || 'gemini-3.8-flash';
+        const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(apiKey.trim());
+        try {
+          const r = await fetch(u, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'OK' }] }] })
+          });
+          const d = await r.json();
+          if (r.ok) return { ok: true, label: '✓ Working', color: '#15803d' };
+          if (r.status === 429) return { ok: false, label: '⚠ Quota Full (429)', color: '#b9133d' };
+          if (r.status === 503) return { ok: false, label: '⏳ High Demand (503)', color: '#b45309' };
+          const msg = (d && d.error && d.error.message) ? d.error.message.slice(0, 34) : ('Error ' + r.status);
+          return { ok: false, label: '✕ ' + msg, color: '#b9133d' };
+        } catch (err) {
+          return { ok: false, label: '✕ Network Error', color: '#b9133d' };
+        }
+      }
+
+      function renderKeyRows() {
+        const wrap = document.getElementById('apiKeyRowsWrap');
+        const sel = document.getElementById('geminiModelSelect2');
+        if (sel) sel.value = gcfg.model || 'gemini-3.8-flash';
+        if (!wrap) return;
+        wrap.innerHTML = gcfg.keys.map(function (k, idx) {
+          const st = statuses[idx];
+          const badge = st
+            ? '<span style="font-size:11px;font-weight:700;color:' + st.color + ';">' + st.label + '</span>'
+            : (idx === gcfg.activeIdx && k ? '<span style="font-size:11px;font-weight:700;color:#15803d;">● Active</span>' : '');
+          return '<div style="display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.86); border:1px solid rgba(185,19,61,0.16); border-radius:13px; padding:7px 9px; flex-wrap:wrap;">' +
+            '<span style="font-size:11px;font-weight:800;color:#931032;min-width:42px;">Key #' + (idx + 1) + '</span>' +
+            '<input class="input-glass" style="flex:1;min-width:150px;padding:7px 10px;" type="password" placeholder="AIzaSy..." value="' + (k || '').replace(/"/g, '&quot;') + '" data-key-idx="' + idx + '" />' +
+            '<button class="btn btn-white btn-mini" type="button" data-test-idx="' + idx + '">Test</button>' +
+            (gcfg.keys.length > 1 ? '<button class="btn btn-white btn-mini" type="button" data-del-idx="' + idx + '">✕</button>' : '') +
+            (badge ? '<div style="width:100%;padding-left:48px;">' + badge + '</div>' : '') +
+          '</div>';
+        }).join('');
+      }
+
+      document.getElementById('closeGeminiModal2').addEventListener('click', function () {
+        document.getElementById('geminiModal').classList.remove('open');
+      });
+
+      document.getElementById('addKeyRowBtn').addEventListener('click', function () {
+        gcfg.keys.push('');
+        renderKeyRows();
+      });
+
+      document.getElementById('apiKeyRowsWrap').addEventListener('input', function (e) {
+        const inp = e.target.closest('[data-key-idx]');
+        if (!inp) return;
+        const idx = Number(inp.dataset.keyIdx);
+        gcfg.keys[idx] = inp.value;
+        delete statuses[idx];
+      });
+
+      document.getElementById('apiKeyRowsWrap').addEventListener('click', async function (e) {
+        const testBtn = e.target.closest('[data-test-idx]');
+        if (testBtn) {
+          const idx = Number(testBtn.dataset.testIdx);
+          const m = document.getElementById('geminiModelSelect2').value;
+          statuses[idx] = { label: 'Testing...', color: '#845460' };
+          renderKeyRows();
+          statuses[idx] = await pingSingleKey(gcfg.keys[idx], m);
+          renderKeyRows();
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-idx]');
+        if (delBtn) {
+          const idx = Number(delBtn.dataset.delIdx);
+          gcfg.keys.splice(idx, 1);
+          if (!gcfg.keys.length) gcfg.keys = [''];
+          if (gcfg.activeIdx >= gcfg.keys.length) gcfg.activeIdx = 0;
+          renderKeyRows();
+        }
+      });
+
+      document.getElementById('testAllKeysBtn').addEventListener('click', async function () {
+        const m = document.getElementById('geminiModelSelect2').value;
+        for (let i = 0; i < gcfg.keys.length; i++) {
+          statuses[i] = { label: 'Testing...', color: '#845460' };
+        }
+        renderKeyRows();
+        for (let i = 0; i < gcfg.keys.length; i++) {
+          statuses[i] = await pingSingleKey(gcfg.keys[i], m);
+          renderKeyRows();
+        }
+        toast('All API keys tested');
+      });
+
+      document.getElementById('exportChatBtn2').addEventListener('click', function () {
+        const raw = localStorage.getItem('insta_hq_anime_bot_v3') || '{}';
+        const filename = 'InstaHQ_Backup_' + Date.now() + '.json';
+        if (window.AndroidBridge && window.AndroidBridge.saveToDownloads) {
+          window.AndroidBridge.saveToDownloads(filename, 'application/json', raw);
+        }
+      });
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        gcfg.model = document.getElementById('geminiModelSelect2').value;
+        saveCfg();
+        document.getElementById('geminiModal').classList.remove('open');
+        toast('Saved ' + gcfg.keys.filter(Boolean).length + ' API Key(s) • ' + gcfg.model);
+      });
+
+      // Re-render rows whenever Gemini modal opens
+      const gBtn = document.getElementById('headerGeminiBtn');
+      if (gBtn) {
+        gBtn.addEventListener('click', renderKeyRows);
+      }
+
+      // Override INSTA_HQ_GEMINI with Automatic Multi-Key Failover + Model Chain
+      window.INSTA_HQ_GEMINI = {
+        getConfig: function () { return gcfg; },
+        generate: async function (opts) {
+          const validKeys = gcfg.keys.map(function (k) { return (k || '').trim(); }).filter(Boolean);
+          if (!validKeys.length) return null;
+
+          let liveWeb = '';
+          if (opts.useSearch && window.AndroidBridge && window.AndroidBridge.webSearch) {
+            try { liveWeb = window.AndroidBridge.webSearch(opts.userMessage) || ''; } catch (e) {}
+          }
+          const finalSystem = liveWeb
+            ? (opts.systemPrompt + '\n\nLIVE BUILT-IN WEB SEARCH RESULTS:\n' + liveWeb)
+            : opts.systemPrompt;
+
+          const models = [gcfg.model, 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']
+            .filter(function (v, idx, arr) { return v && arr.indexOf(v) === idx; });
+
+          let lastErr = 'All API keys hit limit';
+          for (let offset = 0; offset < validKeys.length; offset++) {
+            const keyIdx = (gcfg.activeIdx + offset) % validKeys.length;
+            const currentKey = validKeys[keyIdx];
+            for (const modelName of models) {
+              const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelName) + ':generateContent?key=' + encodeURIComponent(currentKey);
+              const r = await fetch(u, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  system_instruction: { parts: [{ text: finalSystem }] },
+                  contents: [{ role: 'user', parts: [{ text: opts.userMessage }] }]
+                })
+              });
+              const d = await r.json();
+              if (r.ok) {
+                if (keyIdx !== gcfg.activeIdx) {
+                  gcfg.activeIdx = keyIdx;
+                  saveCfg();
+                  toast('Auto-switched to API Key #' + (keyIdx + 1));
+                }
+                statuses[keyIdx] = { ok: true, label: '✓ Working', color: '#15803d' };
+                const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+                return parts.map(function (x) { return x.text || ''; }).join('\n').trim();
+              }
+              lastErr = (d && d.error && d.error.message) ? d.error.message : ('HTTP ' + r.status);
+              if (r.status === 429) {
+                statuses[keyIdx] = { ok: false, label: '⚠ Quota Full (429)', color: '#b9133d' };
+                break; // Immediately switch to next API key!
+              }
+              if (r.status === 400 || r.status === 403) {
+                statuses[keyIdx] = { ok: false, label: '✕ Key Error (' + r.status + ')', color: '#b9133d' };
+                break; // Switch to next API key
+              }
+            }
+          }
+          throw new Error(lastErr);
+        }
+      };
+
+      saveCfg();
+      renderKeyRows();
+    })();
+  </script>
+
 </body>
 </html>
