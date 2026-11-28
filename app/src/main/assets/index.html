@@ -237,12 +237,12 @@
           <button type="button" class="btn btn-ruby btn-mini" id="openEditorTopBtn" style="display:none; padding:6px 11px;">Open Video Studio</button>
           <button type="button" class="dot-menu-btn" id="dotMenuBtn" aria-label="Sections">⋮</button>
           <div class="dot-dropdown" id="dotDropdown">
-            <button type="button" class="dot-item" data-open="geminiModal"><span>Gemini Multi-API</span><span>Key</span></button>
-            <button type="button" class="dot-item" data-open="videoModal"><span>Video Editor Studio</span><span>Cut</span></button>
-            <button type="button" class="dot-item" data-open="igModal"><span>Instagram Account</span><span>IG</span></button>
-            <button type="button" class="dot-item" id="ddPromptItem" data-open="promptModal"><span>System Prompt</span><span>Edit</span></button>
-            <button type="button" class="dot-item" data-open="skillModal"><span>Upload Skill Folder</span><span>Add</span></button>
-            <button type="button" class="dot-item" data-open="hireModal"><span>Hire New AI</span><span>+</span></button>
+            <button type="button" class="dot-item" data-open="geminiModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg><span>Gemini Multi-API</span></span></button>
+            <button type="button" class="dot-item" data-open="videoModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line><line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg><span>Video Editor Studio</span></span></button>
+            <button type="button" class="dot-item" data-open="igModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1"></circle></svg><span>Instagram Account</span></span></button>
+            <button type="button" class="dot-item" id="ddPromptItem" data-open="promptModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg><span>System Prompt</span></span></button>
+            <button type="button" class="dot-item" data-open="skillModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><line x1="12" y1="11" x2="12" y2="17"></line><polyline points="9 14 12 11 15 14"></polyline></svg><span>Upload Skill Folder</span></span></button>
+            <button type="button" class="dot-item" data-open="hireModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg><span>Hire New AI</span></span></button>
           </div>
         </div>
       </header>
@@ -668,7 +668,7 @@
               return { text: parts.map(function (x) { return x.text || ''; }).join('\n').trim(), model: mName };
             }
             lastErr = (d && d.error && d.error.message) ? d.error.message : ('HTTP ' + r.status);
-            if (r.status === 429) { keyStatuses[kIdx] = { label: 'Quota Full (429)', color: '#b9133d' }; break; }
+            if (r.status === 429) { keyStatuses[kIdx] = { label: 'Model Quota (429)', color: '#b9133d' }; continue; }
             if (r.status === 400 || r.status === 403) { keyStatuses[kIdx] = { label: 'Key Error (' + r.status + ')', color: '#b9133d' }; break; }
           }
         }
