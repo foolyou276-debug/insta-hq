@@ -1655,17 +1655,24 @@
             system_instruction: { parts: [{ text: systemPrompt }] },
             contents: [{ role: 'user', parts: [{ text: userMessage }] }]
           };
-          if (useSearch) {
-            body.tools = [{ google_search: {} }];
+          async function tryCall(modelName, withSearch) {
+            const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelName) + ':generateContent?key=' + encodeURIComponent(gcfg.apiKey);
+            const reqBody = {
+              system_instruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: 'user', parts: [{ text: userMessage }] }]
+            };
+            if (withSearch) reqBody.tools = [{ google_search: {} }];
+            const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reqBody) });
+            const d = await r.json();
+            return { ok: r.ok, status: r.status, data: d };
           }
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error((data && data.error && data.error.message) ? data.error.message : ('HTTP ' + res.status));
+          let resObj = await tryCall(gcfg.model, false);
+          if (!resObj.ok && (resObj.status === 429 || resObj.status === 404)) {
+            resObj = await tryCall('gemini-3.5-flash-lite', false);
+          }
+          const data = resObj.data;
+          if (!resObj.ok) {
+            throw new Error((data && data.error && data.error.message) ? data.error.message : ('HTTP ' + resObj.status));
           }
           const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
           return parts.map(p => p.text || '').join('\n').trim();
