@@ -238,6 +238,7 @@
           <button type="button" class="dot-menu-btn" id="dotMenuBtn" aria-label="Sections">⋮</button>
           <div class="dot-dropdown" id="dotDropdown">
             <button type="button" class="dot-item" data-open="geminiModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg><span>Gemini Multi-API</span></span></button>
+            <button type="button" class="dot-item" data-open="elevenModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line></svg><span>ElevenLabs Voice API</span></span></button>
             <button type="button" class="dot-item" data-open="videoModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line><line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg><span>Video Editor Studio</span></span></button>
             <button type="button" class="dot-item" data-open="igModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1"></circle></svg><span>Instagram Account</span></span></button>
             <button type="button" class="dot-item" id="ddPromptItem" data-open="promptModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg><span>System Prompt</span></span></button>
@@ -368,6 +369,8 @@
             <label class="field-lbl" for="vedCaption">On-Screen Text / Hook Overlay</label>
             <input class="input-glass" id="vedCaption" type="text" placeholder="Type hook text or caption to burn onto video..." />
           </div>
+          <audio id="vedVoiceTrack" style="width:100%;height:34px;display:none;" controls></audio>
+          <div id="vedVoiceInfo" style="font-size:11.5px;color:#15803d;font-weight:700;">Voiceover Track: None (generate in ElevenLabs Voice AI)</div>
           <div id="vedStatus" style="font-size:11.5px; color:var(--crimson-700); font-weight:600;">Import a video clip to start editing.</div>
         </div>
       </div>
@@ -573,6 +576,7 @@
         agents: [
           { id: 'ag-researcher', name: 'Researcher AI', role: 'Trends & Algorithm', voice: 'Kore', level: 4, avatar: AVATARS[0], prompt: 'Use Obscura web search to find the latest Instagram algorithm signals, viral hooks, and trending audio. Do not use emojis.', skills: ['sk-obscura'] },
           { id: 'ag-creator', name: 'Video Creator AI', role: 'Content Creator', voice: 'Puck', level: 5, avatar: AVATARS[1], prompt: 'Turn ideas into high-retention Instagram Reel scripts, shot lists, and captions. Do not use emojis.', skills: ['sk-cartoon-audio-short', 'sk-reels'] },
+          { id: 'ag-elevenlabs', name: 'ElevenLabs Voice AI', role: 'Voiceover Studio', voice: 'Charon', level: 5, avatar: AVATARS[2], prompt: 'Generate exact narrator MP3 voiceovers via ElevenLabs API and pass them to Video Editor AI.', skills: ['sk-vedit'] },
           { id: 'ag-editor', name: 'Video Editor AI', role: 'Video Editing Studio', voice: 'Charon', level: 5, avatar: AVATARS[2], prompt: 'You are Video Editor AI with full built-in editing tools (trim, speed, filters, 9:16 Reels crop, captions, export). Give exact edit timelines, cut timestamps, pacing, and guide the Boss in the Video Editor Studio. Do not use emojis.', skills: ['sk-vedit'] },
           { id: 'ag-trainer', name: 'Academy Trainer', role: 'AI Classes', voice: 'Aoede', level: 5, avatar: AVATARS[3], prompt: 'Train newly hired AI employees on Instagram growth standards and brand tone. Do not use emojis.', skills: ['sk-train'] },
           { id: 'ag-comments', name: 'Comment Manager', role: 'IG Replies', voice: 'Zephyr', level: 4, avatar: AVATARS[4], prompt: 'Monitor Instagram comments and craft fast, engaging replies. Do not use emojis.', skills: ['sk-reply'] },
@@ -1323,5 +1327,223 @@
       renderRoster(); renderHeader(); renderMessages();
     })();
   </script>
+
+  <!-- SECTION 8: ELEVENLABS VOICE API SETTINGS -->
+  <div class="modal-bg" id="elevenModal" role="dialog" aria-modal="true">
+    <form class="modal-card" id="elevenForm">
+      <div class="modal-head">
+        <h3 class="serif" style="font-size:20px;">ElevenLabs Voice API</h3>
+        <button class="btn btn-white icon-btn" id="closeElevenModal" type="button">✕</button>
+      </div>
+      <label class="field-lbl" for="elApiKeyInp">ElevenLabs API Key</label>
+      <input class="input-glass" id="elApiKeyInp" type="password" placeholder="sk_..." autocomplete="off" />
+      <label class="field-lbl" for="elVoiceSelect">Narrator Voice</label>
+      <select class="input-glass" id="elVoiceSelect">
+        <option value="pNInz6obpgDQGcFmaJgB">Adam (Deep Warm Narrator)</option>
+        <option value="ErXwobaYiN019PkySvjV">Antoni (Crisp Storyteller)</option>
+        <option value="21m00Tcm4TlvDq8ikWAM">Rachel (Clear Female)</option>
+        <option value="EXAVITQu4vr4xnSDxMaL">Bella (Expressive Female)</option>
+        <option value="TxGEqnHWrfWFTfGW9XjX">Josh (Energetic Male)</option>
+      </select>
+      <label class="field-lbl" for="elCustomVoiceInp">Or Custom ElevenLabs Voice ID (Optional)</label>
+      <input class="input-glass" id="elCustomVoiceInp" type="text" placeholder="Paste any ElevenLabs Voice ID" />
+      <label class="field-lbl" for="elStabilityInp">Voice Stability (Recommended 0.50): <span id="elStabVal">0.50</span></label>
+      <input type="range" id="elStabilityInp" min="0.2" max="0.9" step="0.05" value="0.50" style="width:100%;" />
+      <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+        <button class="btn btn-ruby" type="submit">Save ElevenLabs Settings</button>
+      </div>
+    </form>
+  </div>
+
+  <script id="elevenlabs-employee-js">
+    (function () {
+      const EL_KEY = 'insta_hq_elevenlabs_v1';
+      const STATE_KEY = 'insta_hq_v6_custom_dps';
+      let elCfg = { apiKey: '', voiceId: 'pNInz6obpgDQGcFmaJgB', customVoice: '', stability: 0.5 };
+      try { const r = localStorage.getItem(EL_KEY); if (r) elCfg = Object.assign(elCfg, JSON.parse(r)); } catch (e) {}
+
+      // Ensure 7th Employee (ElevenLabs Voice AI) exists in saved roster
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (raw) {
+          const st = JSON.parse(raw);
+          st.agents = st.agents || [];
+          if (!st.agents.some(function (a) { return a.id === 'ag-elevenlabs'; })) {
+            const editorAg = st.agents.find(function (a) { return a.id === 'ag-editor'; }) || st.agents[0];
+            st.agents.splice(3, 0, {
+              id: 'ag-elevenlabs',
+              name: 'ElevenLabs Voice AI',
+              role: 'Voiceover Studio',
+              voice: 'Charon',
+              level: 5,
+              avatar: editorAg ? editorAg.avatar : '',
+              prompt: 'You are ElevenLabs Voice AI. Generate exact narrator MP3 voiceovers for video scripts and send them directly to Video Editor AI.',
+              skills: ['sk-vedit']
+            });
+            st.chats = st.chats || {};
+            st.chats['ag-elevenlabs'] = [{
+              sender: 'ag-elevenlabs',
+              text: 'ElevenLabs Voice AI ready. Send your video script here and I will generate the exact MP3 voiceover and send it to Video Editor AI.',
+              skill: 'ElevenLabs Multilingual v2',
+              time: 'Now'
+            }];
+            localStorage.setItem(STATE_KEY, JSON.stringify(st));
+          }
+        }
+      } catch (e) {}
+
+      function toast(msg) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = msg; t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 2600);
+      }
+
+      // Wire ElevenLabs Settings Modal
+      const elModal = document.getElementById('elevenModal');
+      document.getElementById('closeElevenModal').addEventListener('click', function () { elModal.classList.remove('open'); });
+      document.getElementById('elStabilityInp').addEventListener('input', function () {
+        document.getElementById('elStabVal').textContent = Number(this.value).toFixed(2);
+      });
+      document.querySelector('[data-open="elevenModal"]').addEventListener('click', function () {
+        document.getElementById('elApiKeyInp').value = elCfg.apiKey || '';
+        document.getElementById('elVoiceSelect').value = elCfg.voiceId || 'pNInz6obpgDQGcFmaJgB';
+        document.getElementById('elCustomVoiceInp').value = elCfg.customVoice || '';
+        document.getElementById('elStabilityInp').value = elCfg.stability || 0.5;
+        document.getElementById('elStabVal').textContent = Number(elCfg.stability || 0.5).toFixed(2);
+        elModal.classList.add('open');
+      });
+      document.getElementById('elevenForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        elCfg.apiKey = document.getElementById('elApiKeyInp').value.trim();
+        elCfg.voiceId = document.getElementById('elVoiceSelect').value;
+        elCfg.customVoice = document.getElementById('elCustomVoiceInp').value.trim();
+        elCfg.stability = Number(document.getElementById('elStabilityInp').value) || 0.5;
+        try { localStorage.setItem(EL_KEY, JSON.stringify(elCfg)); } catch (err) {}
+        elModal.classList.remove('open');
+        toast('ElevenLabs API saved');
+      });
+
+      // Global audio sync state for Video Editor Studio
+      window.INSTA_HQ_VOICE_BLOB_URL = null;
+
+      function sendVoiceToVideoEditor(blobUrl, durationSec) {
+        window.INSTA_HQ_VOICE_BLOB_URL = blobUrl;
+        const vAudio = document.getElementById('vedVoiceTrack');
+        const vInfo = document.getElementById('vedVoiceInfo');
+        const vModal = document.getElementById('videoModal');
+        if (vAudio) {
+          vAudio.src = blobUrl;
+          vAudio.style.display = 'block';
+          vAudio.onloadedmetadata = function () {
+            const d = Number(vAudio.duration.toFixed(1));
+            const te = document.getElementById('vedTrimEnd');
+            const teVal = document.getElementById('vedEndVal');
+            if (te && teVal && d > 0) {
+              te.max = Math.max(Number(te.max), d);
+              te.value = d;
+              teVal.textContent = String(d);
+            }
+            if (vInfo) vInfo.textContent = 'Voiceover Synced: ' + d + 's (Video trimmed to match voice)';
+          };
+        }
+        if (vModal) vModal.classList.add('open');
+        toast('Voiceover sent to Video Editor Studio');
+      }
+
+      // Sync Video Play/Pause with Voiceover Track
+      const vedPlayBtn = document.getElementById('vedPlayBtn');
+      const vedVideo = document.getElementById('vedSource');
+      if (vedPlayBtn && vedVideo) {
+        vedPlayBtn.addEventListener('click', function () {
+          const vAudio = document.getElementById('vedVoiceTrack');
+          if (!vAudio || !vAudio.src) return;
+          setTimeout(function () {
+            if (!vedVideo.paused) {
+              vAudio.currentTime = Math.max(0, vedVideo.currentTime - Number(document.getElementById('vedTrimStart').value || 0));
+              vAudio.play().catch(function () {});
+            } else {
+              vAudio.pause();
+            }
+          }, 40);
+        });
+      }
+
+      // Intercept chat submit when chatting directly with ElevenLabs Voice AI to generate REAL MP3!
+      const chatForm = document.getElementById('chatForm');
+      const chatInput = document.getElementById('chatInput');
+      if (chatForm && chatInput) {
+        chatForm.addEventListener('submit', async function (e) {
+          const activeBtn = document.querySelector('.roster-btn.active');
+          if (!activeBtn || activeBtn.dataset.chat !== 'ag-elevenlabs') return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const scriptText = chatInput.value.trim();
+          if (!scriptText) return;
+          chatInput.value = '';
+
+          const feed = document.getElementById('chatFeed');
+          const bossDiv = document.createElement('div');
+          bossDiv.className = 'msg-row boss';
+          bossDiv.innerHTML = '<div class="msg-bubble"><div>' + scriptText.replace(/</g, '&lt;') + '</div></div>';
+          feed.appendChild(bossDiv);
+          feed.scrollTop = feed.scrollHeight;
+
+          if (!elCfg.apiKey) {
+            toast('Add ElevenLabs API key in Three-Dot menu -> ElevenLabs Voice API');
+            elModal.classList.add('open');
+            return;
+          }
+
+          const statusDiv = document.createElement('div');
+          statusDiv.className = 'msg-row ai';
+          statusDiv.innerHTML = '<div class="msg-bubble"><div class="msg-sender"><span>ElevenLabs Voice AI</span><span class="msg-skill-tag">Generating MP3</span></div><div>Generating exact narrator voiceover via ElevenLabs...</div></div>';
+          feed.appendChild(statusDiv);
+          feed.scrollTop = feed.scrollHeight;
+
+          try {
+            const vid = elCfg.customVoice || elCfg.voiceId || 'pNInz6obpgDQGcFmaJgB';
+            const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(vid), {
+              method: 'POST',
+              headers: {
+                'xi-api-key': elCfg.apiKey,
+                'Content-Type': 'application/json',
+                'Accept': 'audio/mpeg'
+              },
+              body: JSON.stringify({
+                text: scriptText,
+                model_id: 'eleven_multilingual_v2',
+                voice_settings: { stability: elCfg.stability || 0.5, similarity_boost: 0.75 }
+              })
+            });
+            if (!r.ok) {
+              const errTxt = await r.text();
+              throw new Error(errTxt.slice(0, 140));
+            }
+            const blob = await r.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            statusDiv.innerHTML =
+              '<div class="msg-bubble">' +
+                '<div class="msg-sender"><span>ElevenLabs Voice AI</span><span class="msg-skill-tag">MP3 Ready</span></div>' +
+                '<div>Voiceover ready for your video. Play below or send directly to Video Editor AI:</div>' +
+                '<audio controls src="' + blobUrl + '" style="width:100%;margin-top:8px;height:36px;"></audio>' +
+                '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">' +
+                  '<button type="button" class="btn btn-ruby btn-mini send-el-to-ed" style="padding:6px 11px;">Send Voice to Video Editor</button>' +
+                  '<a class="btn btn-white btn-mini" href="' + blobUrl + '" download="InstaHQ_Voiceover_' + Date.now() + '.mp3" style="padding:6px 11px;text-decoration:none;">Download MP3</a>' +
+                '</div>' +
+              '</div>';
+            statusDiv.querySelector('.send-el-to-ed').addEventListener('click', function () {
+              sendVoiceToVideoEditor(blobUrl);
+            });
+            feed.scrollTop = feed.scrollHeight;
+            toast('ElevenLabs MP3 generated');
+          } catch (err) {
+            statusDiv.innerHTML = '<div class="msg-bubble"><div class="msg-sender"><span>ElevenLabs Voice AI</span><span class="msg-skill-tag">Error</span></div><div>ElevenLabs API error: ' + String(err.message || err).replace(/</g, '&lt;') + '</div></div>';
+          }
+        }, true);
+      }
+    })();
+  </script>
+
 </body>
 </html>
