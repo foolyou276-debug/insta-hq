@@ -1054,7 +1054,7 @@
             role: 'Skill Builder',
             level: 5,
             avatar: AVATARS[4],
-            prompt: 'Build and package custom skills for any AI employee in the company.',
+            prompt: 'You are Skill Maker AI, an expert Skill Architect. Before building a skill, ask the Boss 3 short clarifying questions (goal, specific rules/steps, constraints). Once answered, output the final skill inside [SKILL_READY]\nName: <Name>\nInstructions:\n<Rules>\n[/SKILL_READY].',
             skills: ['sk-build']
           }
         ],
@@ -1819,6 +1819,158 @@
         if (orig) orig.click();
       });
       document.addEventListener('click', function () { dd.classList.remove('open'); });
+    })();
+  </script>
+
+
+  <script id="skill-maker-architect-js">
+    (function () {
+      const ARCH_PROMPT =
+        'You are Skill Maker AI, an expert Skill Architect for INSTA HQ. ' +
+        'When the Boss asks to create a new skill, DO NOT immediately dump a generic skill unless they already gave all details. ' +
+        'First ask 3 short, clear questions in the Boss\'s language: (1) Why is this skill needed and what exact job should it do? ' +
+        '(2) What specific rules, style, or steps must it follow? (3) Any strict do/don\'t constraints or output format? ' +
+        'Once the Boss answers (or says "make it now"), output the complete ready-to-use skill strictly inside this exact format:\n' +
+        '[SKILL_READY]\nName: <Short Skill Name>\nInstructions:\n<Detailed actionable skill rules>\n[/SKILL_READY]';
+
+      // Upgrade Skill Maker AI's saved prompt automatically without losing user chats/accounts
+      try {
+        const raw = localStorage.getItem('insta_hq_anime_bot_v3');
+        if (raw) {
+          const st = JSON.parse(raw);
+          const sm = (st.agents || []).find(function (a) { return a.id === 'ag-skillmaker'; });
+          if (sm && sm.prompt.indexOf('[SKILL_READY]') === -1) {
+            sm.prompt = ARCH_PROMPT;
+            localStorage.setItem('insta_hq_anime_bot_v3', JSON.stringify(st));
+          }
+        }
+      } catch (e) {}
+
+      // Add pending generated skill modal state
+      let pendingSkill = null;
+
+      // Create dedicated Assign-Skill picker overlay
+      const modal = document.createElement('div');
+      modal.className = 'modal-bg';
+      modal.id = 'assignGenSkillModal';
+      modal.innerHTML =
+        '<div class="glass modal-card">' +
+          '<div class="modal-head">' +
+            '<h3 class="serif" style="font-size:20px;">Assign Generated Skill</h3>' +
+            '<button class="btn btn-white icon-btn" id="closeAssignGenBtn" type="button">✕</button>' +
+          '</div>' +
+          '<label class="field-lbl" for="genSkillNameInp">Skill Name</label>' +
+          '<input class="input-glass" id="genSkillNameInp" type="text" />' +
+          '<label class="field-lbl" for="genSkillBodyInp">Generated Skill Instructions</label>' +
+          '<textarea class="textarea-glass" id="genSkillBodyInp" style="min-height:110px;"></textarea>' +
+          '<label class="field-lbl">Choose AI Employee(s) to Receive This Skill</label>' +
+          '<div class="emp-pick-grid" id="genEmpGrid"></div>' +
+          '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">' +
+            '<button class="btn btn-ruby" id="confirmAssignGenBtn" type="button">Give Skill to Selected AI</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+
+      let chosenEmpIds = [];
+
+      function parseSkillFromText(txt) {
+        const m = txt.match(/\[SKILL_READY\]([\s\S]*?)\[\/SKILL_READY\]/i);
+        const block = m ? m[1].trim() : txt.trim();
+        const nameMatch = block.match(/Name:\s*(.+)/i);
+        const name = nameMatch ? nameMatch[1].trim().slice(0, 60) : 'Custom AI Skill';
+        const body = block.replace(/Name:\s*.+/i, '').replace(/Instructions:\s*/i, '').trim() || block;
+        return { name: name, content: body };
+      }
+
+      function renderGenEmpGrid() {
+        const raw = localStorage.getItem('insta_hq_anime_bot_v3');
+        if (!raw) return;
+        const st = JSON.parse(raw);
+        const grid = document.getElementById('genEmpGrid');
+        grid.innerHTML = (st.agents || []).map(function (a) {
+          const sel = chosenEmpIds.includes(a.id);
+          return '<button type="button" class="emp-pick ' + (sel ? 'selected' : '') + '" data-gen-emp="' + a.id + '">' +
+            '<img class="avatar avatar-sm" src="' + a.avatar + '" alt="' + a.name + '" />' +
+            '<div style="min-width:0;"><div style="font-size:12px;font-weight:700;">' + a.name + '</div>' +
+            '<div style="font-size:10.5px;color:#845460;">' + (sel ? '✓ Selected' : a.role) + '</div></div></button>';
+        }).join('');
+      }
+
+      document.getElementById('genEmpGrid').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-gen-emp]');
+        if (!b) return;
+        const id = b.dataset.genEmp;
+        chosenEmpIds = chosenEmpIds.includes(id) ? chosenEmpIds.filter(function (x) { return x !== id; }) : chosenEmpIds.concat([id]);
+        renderGenEmpGrid();
+      });
+
+      document.getElementById('closeAssignGenBtn').addEventListener('click', function () {
+        modal.classList.remove('open');
+      });
+
+      document.getElementById('confirmAssignGenBtn').addEventListener('click', function () {
+        const name = document.getElementById('genSkillNameInp').value.trim();
+        const body = document.getElementById('genSkillBodyInp').value.trim();
+        if (!name || !chosenEmpIds.length) {
+          const t = document.getElementById('toast');
+          if (t) { t.textContent = 'Select at least one AI employee'; t.classList.add('show'); setTimeout(function () { t.classList.remove('show'); }, 2000); }
+          return;
+        }
+        try {
+          const st = JSON.parse(localStorage.getItem('insta_hq_anime_bot_v3') || '{}');
+          const sk = { id: 'sk-gen-' + Date.now(), name: name, uploaded: true, content: body };
+          st.skills = [sk].concat(st.skills || []);
+          (st.agents || []).forEach(function (a) {
+            if (chosenEmpIds.includes(a.id)) {
+              a.skills = [sk.id].concat(a.skills || []);
+              st.chats = st.chats || {};
+              st.chats[a.id] = (st.chats[a.id] || []).concat([{
+                sender: a.id,
+                text: 'New skill "' + name + '" received from Skill Maker AI! Ready to use it on my next task.',
+                skill: '⚡ ' + name,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              }]);
+            }
+          });
+          localStorage.setItem('insta_hq_anime_bot_v3', JSON.stringify(st));
+          modal.classList.remove('open');
+          location.reload();
+        } catch (err) {}
+      });
+
+      // Automatically inject "Assign Skill to AI Employee" button on Skill Maker AI bubbles
+      function attachAssignButtons() {
+        document.querySelectorAll('#chatFeed .msg-row.ai').forEach(function (row) {
+          if (row.querySelector('.assign-skill-bubble-btn')) return;
+          const senderEl = row.querySelector('.msg-sender span');
+          if (!senderEl || senderEl.textContent.indexOf('Skill Maker') === -1) return;
+          const bubble = row.querySelector('.msg-bubble');
+          const textDiv = bubble && bubble.children[1];
+          if (!textDiv) return;
+          const rawTxt = textDiv.textContent || '';
+          if (rawTxt.length < 30 || rawTxt.indexOf('Tell me a skill to build') !== -1) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-ruby btn-mini assign-skill-bubble-btn';
+          btn.style.marginTop = '8px';
+          btn.textContent = '⚡ Give This Skill to AI Employee';
+          btn.addEventListener('click', function () {
+            pendingSkill = parseSkillFromText(rawTxt);
+            document.getElementById('genSkillNameInp').value = pendingSkill.name;
+            document.getElementById('genSkillBodyInp').value = pendingSkill.content;
+            chosenEmpIds = [];
+            renderGenEmpGrid();
+            modal.classList.add('open');
+          });
+          bubble.appendChild(btn);
+        });
+      }
+
+      const feed = document.getElementById('chatFeed');
+      if (feed) {
+        new MutationObserver(attachAssignButtons).observe(feed, { childList: true, subtree: true });
+        attachAssignButtons();
+      }
     })();
   </script>
 
