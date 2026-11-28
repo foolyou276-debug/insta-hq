@@ -719,6 +719,33 @@
 
     .hidden-input { display: none; }
   </style>
+
+  <style id="landscape-fullscreen-polish">
+    .app-frame { padding: 4px !important; gap: 6px !important; }
+    .sidebar { padding: 8px !important; gap: 6px !important; }
+    .brand-bar { padding: 0 2px 6px !important; }
+    .chat-header {
+      padding: 6px 10px !important;
+      min-height: 46px !important;
+      flex-wrap: nowrap !important;
+      gap: 6px !important;
+    }
+    .chat-peer { gap: 8px !important; flex: 1; min-width: 0; }
+    .chat-peer .avatar-lg, .chat-peer .hq-avatar-stack { width: 32px !important; height: 32px !important; font-size: 11px !important; }
+    .peer-name { font-size: 14px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .peer-meta { display: none !important; }
+    .header-btns { gap: 5px !important; flex-wrap: nowrap !important; }
+    .header-btns .btn { padding: 5px 9px !important; font-size: 11px !important; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+    .chat-feed { padding: 10px 12px 6px !important; gap: 10px !important; }
+    .msg-row { max-width: 92% !important; }
+    .msg-bubble { padding: 9px 13px !important; font-size: 13px !important; line-height: 1.48 !important; white-space: pre-wrap !important; }
+    .composer-wrap { padding: 5px 10px 7px !important; }
+    .composer { padding: 4px 6px 4px 8px !important; }
+    .composer input[type="text"] { padding: 4px !important; font-size: 13px !important; }
+    .quick-chips { padding: 3px 10px 2px !important; }
+    .quick-chips.hidden { display: none !important; }
+  </style>
+
 </head>
 <body>
   <div class="liquid-bg" aria-hidden="true">
@@ -1119,7 +1146,7 @@
             return `
               <div class="msg-row boss">
                 <div class="msg-bubble">
-                  <div>${esc(m.text)}</div>
+                  <div>${esc(m.text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>')}</div>
                   <div class="msg-time">${esc(m.time)}</div>
                 </div>
               </div>
@@ -1134,12 +1161,13 @@
                   <span>${esc(ag.name)}</span>
                   ${m.skill ? `<span class="msg-skill-tag">${esc(m.skill)}</span>` : ''}
                 </div>
-                <div>${esc(m.text)}</div>
+                <div>${esc(m.text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>')}</div>
                 <div class="msg-time">${esc(m.time)}</div>
               </div>
             </div>
           `;
         }).join('');
+        const qc = document.getElementById('quickChips'); if (qc) qc.classList.toggle('hidden', msgs.length > 1);
         feed.scrollTop = feed.scrollHeight;
       }
 
