@@ -247,6 +247,11 @@
             <div class="peer-sub" id="headerSub">6 AI Employees Online</div>
           </div>
         </div>
+        <div class="mission-progress-bar" id="missionProgressBar">
+          <div class="mp-top"><span id="mpLabel">Working...</span><span id="mpPct">0%</span></div>
+          <div class="mp-track"><div class="mp-fill" id="mpFill"></div></div>
+          <div class="mp-done-list" id="mpDoneList"></div>
+        </div>
         <div class="dot-menu-wrap">
           <button type="button" class="btn btn-ruby btn-mini" id="openEditorTopBtn" style="display:none; padding:6px 11px;">Open Video Studio</button>
           <button type="button" class="dot-menu-btn" id="dotMenuBtn" aria-label="Sections">⋮</button>
@@ -262,12 +267,7 @@
         </div>
       </header>
 
-            <div class="mission-progress-bar" id="missionProgressBar">
-        <div class="mp-top"><span id="mpLabel">Working...</span><span id="mpPct">0%</span></div>
-        <div class="mp-track"><div class="mp-fill" id="mpFill"></div></div>
-        <div class="mp-done-list" id="mpDoneList"></div>
-      </div>
-      <section class="chat-feed" id="chatFeed" aria-live="polite"></section>
+            <section class="chat-feed" id="chatFeed" aria-live="polite"></section>
       <div class="quick-chips" id="quickChips"></div>
 
       <form class="composer-wrap" id="chatForm">
@@ -891,6 +891,7 @@
       }
 
       function renderKeyRows() {
+        try { const _sc = JSON.parse(localStorage.getItem(GKEY) || '{}'); if (_sc.model) gcfg.model = _sc.model; } catch(e){}
         document.getElementById('geminiModelSelect').value = gcfg.model || 'gemini-3.8-flash';
         const wrap = document.getElementById('apiKeyRowsWrap');
         wrap.innerHTML = gcfg.keys.map(function (k, idx) {
@@ -1946,6 +1947,142 @@
           }
         }, true);
       }
+    })();
+  </script>
+
+
+  <style id="inline-header-progress-css">
+    .chat-peer { flex: 0 1 auto !important; max-width: 210px; }
+    .mission-progress-bar {
+      flex: 1 1 auto !important;
+      max-width: 360px !important;
+      margin: 0 8px !important;
+      padding: 4px 10px !important;
+      border-radius: 12px !important;
+      border: 1px solid rgba(185, 19, 61, 0.18) !important;
+      background: rgba(255, 255, 255, 0.92) !important;
+      box-shadow: 0 4px 12px -6px rgba(147, 16, 50, 0.2) !important;
+    }
+    .mp-top { font-size: 10.5px !important; gap: 6px; white-space: nowrap; }
+    .mp-top span:first-child { overflow: hidden; text-overflow: ellipsis; }
+    .mp-done-list { display: none !important; }
+    .model-badge-btn {
+      border: 1px solid rgba(22,163,74,0.3); background: rgba(22,163,74,0.1);
+      color: #15803d; font-size: 10px; font-weight: 700; padding: 2px 7px;
+      border-radius: 999px; cursor: pointer; font-family: inherit;
+    }
+    .model-badge-fail {
+      border: 1px solid rgba(185,19,61,0.22); background: rgba(220,20,60,0.08);
+      color: #b9133d; font-size: 10px; font-weight: 600; padding: 2px 7px;
+      border-radius: 999px;
+    }
+  </style>
+
+  <script id="all-models-test-and-lock-js">
+    (function () {
+      const GKEY = 'insta_hq_gemini_cfg_v1';
+      const ALL_MODELS = [
+        'gemini-3.8-flash',
+        'gemini-3.6-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-2.5-flash-lite',
+        'gemini-4-argon',
+        'gemini-4-carbon'
+      ];
+
+      function readCfg() {
+        let c = { apiKey: '', keys: [''], activeIdx: 0, model: 'gemini-3.8-flash' };
+        try { const r = localStorage.getItem(GKEY); if (r) c = Object.assign(c, JSON.parse(r)); } catch (e) {}
+        return c;
+      }
+      function writeCfg(c) {
+        try { localStorage.setItem(GKEY, JSON.stringify(c)); } catch (e) {}
+      }
+      function showT(msg) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = msg; t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 2200);
+      }
+
+      // Fix 1: Immediately lock & persist whichever model user selects in dropdown
+      const sel = document.getElementById('geminiModelSelect');
+      if (sel) {
+        sel.addEventListener('change', function () {
+          const c = readCfg();
+          c.model = this.value;
+          writeCfg(c);
+          showT('Selected model: ' + this.value);
+        });
+      }
+
+      // Fix 2: Test a key across ALL 6 Gemini models in parallel and show working badges
+      async function testAllModelsForKey(apiKey) {
+        if (!apiKey || !apiKey.trim()) return [];
+        return Promise.all(ALL_MODELS.map(async function (m) {
+          const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(apiKey.trim());
+          try {
+            const r = await fetch(u, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'OK' }] }] })
+            });
+            return { model: m, ok: r.ok, status: r.status };
+          } catch (e) {
+            return { model: m, ok: false, status: 0 };
+          }
+        }));
+      }
+
+      const wrap = document.getElementById('apiKeyRowsWrap');
+      if (wrap) {
+        wrap.addEventListener('click', async function (e) {
+          // Clicking a green working model badge selects & locks that model immediately
+          const pickM = e.target.closest('[data-pick-working-model]');
+          if (pickM) {
+            const m = pickM.dataset.pickWorkingModel;
+            const c = readCfg();
+            c.model = m;
+            writeCfg(c);
+            if (sel) sel.value = m;
+            showT('Locked active model: ' + m);
+            return;
+          }
+
+          const tb = e.target.closest('[data-test-idx]');
+          if (!tb) return;
+          e.stopImmediatePropagation();
+          const row = tb.closest('div');
+          const inp = row && row.querySelector('[data-key-idx]');
+          const keyVal = inp ? inp.value.trim() : '';
+          let resBox = row.querySelector('.all-model-res');
+          if (!resBox) {
+            resBox = document.createElement('div');
+            resBox.className = 'all-model-res';
+            resBox.style.cssText = 'width:100%;display:flex;flex-wrap:wrap;gap:5px;padding-top:4px;';
+            row.appendChild(resBox);
+          }
+          if (!keyVal) { resBox.innerHTML = '<span class="model-badge-fail">Empty Key</span>'; return; }
+          resBox.innerHTML = '<span style="font-size:11px;color:#845460;">Testing all 6 models...</span>';
+          const results = await testAllModelsForKey(keyVal);
+          resBox.innerHTML = results.map(function (r) {
+            if (r.ok) {
+              return '<button type="button" class="model-badge-btn" data-pick-working-model="' + r.model + '">' + r.model + ' (OK)</button>';
+            }
+            return '<span class="model-badge-fail">' + r.model + ' (' + (r.status || 'Err') + ')</span>';
+          }).join('');
+        }, true);
+      }
+
+      // Sync dropdown to saved model whenever modal opens
+      document.addEventListener('click', function (e) {
+        if (e.target.closest('[data-open="geminiModal"]')) {
+          setTimeout(function () {
+            const c = readCfg();
+            if (sel && c.model) sel.value = c.model;
+          }, 30);
+        }
+      });
     })();
   </script>
 
