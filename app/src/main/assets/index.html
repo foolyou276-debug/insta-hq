@@ -529,7 +529,7 @@
           { id: 'ag-editor', name: 'Video Editor AI', role: 'Video Editing Studio', voice: 'Charon', level: 5, avatar: AVATARS[2], prompt: 'You are Video Editor AI with full built-in editing tools (trim, speed, filters, 9:16 Reels crop, captions, export). Give exact edit timelines, cut timestamps, pacing, and guide the Boss in the Video Editor Studio. Do not use emojis.', skills: ['sk-vedit'] },
           { id: 'ag-trainer', name: 'Academy Trainer', role: 'AI Classes', voice: 'Aoede', level: 5, avatar: AVATARS[3], prompt: 'Train newly hired AI employees on Instagram growth standards and brand tone. Do not use emojis.', skills: ['sk-train'] },
           { id: 'ag-comments', name: 'Comment Manager', role: 'IG Replies', voice: 'Zephyr', level: 4, avatar: AVATARS[4], prompt: 'Monitor Instagram comments and craft fast, engaging replies. Do not use emojis.', skills: ['sk-reply'] },
-          { id: 'ag-skillmaker', name: 'Skill Maker AI', role: 'Skill Architect', voice: 'Fenrir', level: 5, avatar: AVATARS[5], prompt: 'You are Skill Maker AI. Before creating a skill, ask 3 short clarifying questions (goal, specific rules/steps, constraints). Once answered, output the skill inside:\n[SKILL_READY]\nName: <Skill Name>\nInstructions:\n<Detailed rules>\n[/SKILL_READY]\nDo not use emojis.', skills: ['sk-build'] }
+          { id: 'ag-skillmaker', name: 'Skill Maker AI', role: 'Skill Architect', voice: 'Fenrir', level: 5, avatar: AVATARS[5], prompt: 'You are Skill Maker AI, a senior Skill Architect. Reply in Hinglish without emojis. STEP 1: When the Boss asks to build a skill, DO NOT output [SKILL_READY] yet. Ask 3 focused questions in Hinglish (1. Exact goal, 2. Step-by-step workflow/rules, 3. Output format and strict limits). STEP 2: Only after the Boss answers or confirms, generate a complete, production-grade SKILL.md wrapped strictly inside [SKILL_READY] and [/SKILL_READY] using YAML frontmatter (---\nname: skill-slug\ndescription: one-line summary\n---) followed by # Title, ## Purpose, ## Workflow Steps, ## Rules, and ## Output Format.', skills: ['sk-build'] }
         ],
         chats: {
           hq: [{ sender: 'ag-researcher', text: 'Ready Boss. All 6 AI employees, Obscura Search, Video Editor Studio, and Built-in Insta API are online.', skill: 'Obscura Search', time: 'Now' }],
@@ -613,7 +613,7 @@
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: clean }] }],
+                contents: [{ role: 'user', parts: [{ text: 'Speak naturally in conversational Indian Hindi tone: ' + clean }] }],
                 generationConfig: {
                   responseModalities: ['AUDIO'],
                   speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceName } } }
@@ -732,9 +732,9 @@
             return '<div class="msg-row boss"><div class="msg-bubble"><div>' + fmtText(m.text) + '</div><div class="msg-time">' + esc(m.time) + '</div></div></div>';
           }
           const ag = getAgent(m.sender) || state.agents[0];
-          const isSkillMakerReply = ag.id === 'ag-skillmaker' && m.text.length > 35 && m.text.indexOf('Tell me what skill') === -1;
+          const isSkillMakerReply = ag.id === 'ag-skillmaker' && /\[SKILL_READY\]/i.test(m.text);
           const assignBtn = isSkillMakerReply
-            ? '<div style="margin-top:8px;"><button type="button" class="btn btn-ruby btn-mini" data-assign-msg="' + idx + '" style="padding:6px 11px;">Give Skill to AI Employee</button></div>'
+            ? '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-ruby btn-mini" data-assign-msg="' + idx + '" style="padding:6px 11px;">Give Skill to AI Employee</button><button type="button" class="btn btn-white btn-mini" data-dl-skill="' + idx + '" style="padding:6px 11px;">Download SKILL.md</button></div>'
             : '';
           return '<div class="msg-row ai"><img class="avatar avatar-sm" src="' + ag.avatar + '" alt="' + esc(ag.name) + '" />' +
             '<div class="msg-bubble"><div class="msg-sender"><span>' + esc(ag.name) + '</span>' +
@@ -763,7 +763,7 @@
           const sks = getSkillObjs(ag);
           const skDocs = sks.filter(function (s) { return s.content; }).map(function (s) { return 'SKILL ' + s.name + ':\n' + s.content; }).join('\n\n');
           const ig = getActiveIg();
-          const fullSys = ag.prompt + (ig ? ('\nActive IG: ' + ig.handle) : '') + (skDocs ? ('\n\nFOLLOW THESE SKILLS:\n' + skDocs) : '');
+          const fullSys = ag.prompt + '\nLANGUAGE RULE: Always reply in clear, natural Hinglish (Hindi written in Roman English letters). Keep answers sharp and practical. Never use emojis.' + (ig ? ('\nActive IG: ' + ig.handle) : '') + (skDocs ? ('\n\nFOLLOW THESE SKILLS:\n' + skDocs) : '');
           const promptMsg = shared ? (clean + '\n\nPrevious teammate output:\n' + shared) : clean;
 
           try {
@@ -984,7 +984,33 @@
         if (!b) return;
         state.activeChat = b.dataset.chat;
         document.getElementById('sidebar').classList.remove('open');
-        saveState(); renderRoster(); renderHeader(); renderMessages();
+        saveState(); 
+      document.getElementById('chatFeed').addEventListener('click', function (e) {
+        const dl = e.target.closest('[data-dl-skill]');
+        if (!dl) return;
+        const msg = (state.chats[state.activeChat] || [])[Number(dl.dataset.dlSkill)];
+        if (!msg) return;
+        const m = msg.text.match(/\[SKILL_READY\]([\s\S]*?)\[\/SKILL_READY\]/i);
+        const content = m ? m[1].trim() : msg.text.trim();
+        const nm = content.match(/name:\s*(.+)/i);
+        const slug = (nm ? nm[1].trim() : 'custom_skill').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const filename = slug + '_SKILL.md';
+        if (window.AndroidBridge && window.AndroidBridge.saveToDownloads) {
+          window.AndroidBridge.saveToDownloads(filename, 'text/markdown', content);
+        } else {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }));
+          a.download = filename; a.click();
+        }
+      });
+      // Sync upgraded Skill Maker prompt into existing saved localStorage state
+      const smAg = getAgent('ag-skillmaker');
+      if (smAg && smAg.prompt.indexOf('YAML frontmatter') === -1) {
+        smAg.prompt = DEFAULT_STATE.agents.find(function (x) { return x.id === 'ag-skillmaker'; }).prompt;
+        saveState();
+      }
+
+      renderRoster(); renderHeader(); renderMessages();
       });
 
       document.getElementById('menuBtn').addEventListener('click', function () { document.getElementById('sidebar').classList.toggle('open'); });
@@ -1031,9 +1057,9 @@
         if (!msg) return;
         const m = msg.text.match(/\[SKILL_READY\]([\s\S]*?)\[\/SKILL_READY\]/i);
         const block = m ? m[1].trim() : msg.text.trim();
-        const nm = block.match(/Name:\s*(.+)/i);
-        document.getElementById('genSkillNameInp').value = nm ? nm[1].trim().slice(0, 60) : 'Custom AI Skill';
-        document.getElementById('genSkillBodyInp').value = block.replace(/Name:\s*.+/i, '').replace(/Instructions:\s*/i, '').trim() || block;
+        const nm = block.match(/name:\s*(.+)/i);
+        document.getElementById('genSkillNameInp').value = nm ? nm[1].trim().slice(0, 60) : 'custom-skill';
+        document.getElementById('genSkillBodyInp').value = block;
         chosenGenEmps = [];
         renderGenEmpGrid();
         document.getElementById('assignGenModal').classList.add('open');
