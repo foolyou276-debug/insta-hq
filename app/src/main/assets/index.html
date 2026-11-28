@@ -2434,5 +2434,138 @@
     })();
   </script>
 
+
+  <script id="autonomous-asset-hunter-js">
+    (function () {
+      const GKEY = 'insta_hq_gemini_cfg_v1';
+
+      function toast(msg) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = msg; t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 2500);
+      }
+
+      function loadToEditor(imgUrl, mode, silent) {
+        let srcToUse = imgUrl;
+        if (window.AndroidBridge && window.AndroidBridge.downloadImageAsDataUri) {
+          try {
+            const dataUri = window.AndroidBridge.downloadImageAsDataUri(imgUrl);
+            if (dataUri && dataUri.startsWith('data:image/')) srcToUse = dataUri;
+          } catch (e) {}
+        }
+        const img = new Image();
+        img.onload = function () {
+          window.INSTA_HQ_OVERLAY_IMG = img;
+          const sel = document.getElementById('vedOverlayMode');
+          const info = document.getElementById('vedAssetInfo');
+          if (sel) sel.value = mode;
+          if (info) info.textContent = 'Auto-Downloaded & Loaded: ' + (mode === 'bg' ? 'Typography Background' : 'PNG Overlay');
+          if (!silent) document.getElementById('videoModal').classList.add('open');
+          toast(silent ? 'AI auto-downloaded best asset into Video Editor' : 'Loaded into Video Editor Studio');
+        };
+        img.onerror = function () { if (!silent) toast('Image host blocked download, try another card'); };
+        img.src = srcToUse;
+      }
+
+      const chatForm = document.getElementById('chatForm');
+      const chatInput = document.getElementById('chatInput');
+      if (chatForm && chatInput) {
+        chatForm.addEventListener('submit', async function (e) {
+          const activeBtn = document.querySelector('.roster-btn.active');
+          if (!activeBtn || activeBtn.dataset.chat !== 'ag-picsart') return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const req = chatInput.value.trim();
+          if (!req) return;
+          chatInput.value = '';
+
+          const feed = document.getElementById('chatFeed');
+          const bossRow = document.createElement('div');
+          bossRow.className = 'msg-row boss';
+          bossRow.innerHTML = '<div class="msg-bubble"><div>' + req.replace(/</g, '&lt;') + '</div></div>';
+          feed.appendChild(bossRow);
+
+          const aiRow = document.createElement('div');
+          aiRow.className = 'msg-row ai';
+          aiRow.innerHTML = '<div class="msg-bubble"><div class="msg-sender"><span>PicsArt &amp; Pinterest AI</span><span class="msg-skill-tag">Auto Searching</span></div><div>Searching, analyzing, and downloading the best asset for Video Editor...</div></div>';
+          feed.appendChild(aiRow);
+          feed.scrollTop = feed.scrollHeight;
+
+          let cleanQuery = req.replace(/dhundo|banao|chahiye|de do|picsart|pinterest/gi, '').trim() || 'aesthetic typography background';
+          let analysis = 'Maine best matching visual asset khud download karke Video Editor Studio mein load kar diya hai.';
+          try {
+            const cfg = JSON.parse(localStorage.getItem(GKEY) || '{}');
+            const keys = (cfg.keys && cfg.keys.length ? cfg.keys : (cfg.apiKey ? [cfg.apiKey] : [])).filter(Boolean);
+            const m = cfg.model || 'gemini-3.8-flash';
+            if (keys.length) {
+              const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(keys[cfg.activeIdx || 0]);
+              const r = await fetch(u, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ role: 'user', parts: [{ text: 'User wants visual assets for Instagram Reel editing: "' + req + '". Reply strictly in 2 lines without emojis:\nQUERY: <3-5 simple English image search keywords>\nNOTE: <2 short Hinglish sentences explaining how Video Editor should use this asset>' }] }]
+                })
+              });
+              if (r.ok) {
+                const d = await r.json();
+                const txt = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map(function (x) { return x.text || ''; }).join('\n');
+                const qm = txt.match(/QUERY:\s*(.+)/i);
+                const nm = txt.match(/NOTE:\s*([\s\S]+)/i);
+                if (qm) cleanQuery = qm[1].trim();
+                if (nm) analysis = nm[1].trim();
+              }
+            }
+          } catch (err) {}
+
+          let items = [];
+          if (window.AndroidBridge && window.AndroidBridge.searchImages) {
+            try {
+              const rawJson = window.AndroidBridge.searchImages(cleanQuery);
+              const parsed = JSON.parse(rawJson || '{}');
+              items = (parsed.results || []).slice(0, 6);
+            } catch (err) {}
+          }
+
+          const gridHtml = items.length
+            ? '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;">' +
+                items.map(function (it) {
+                  const thumb = (it.thumbnail || it.url || '').replace(/"/g, '&quot;');
+                  const full = (it.url || it.thumbnail || '').replace(/"/g, '&quot;');
+                  return '<div style="background:rgba(255,255,255,0.92);border:1px solid rgba(185,19,61,0.16);border-radius:11px;padding:5px;display:flex;flex-direction:column;gap:5px;">' +
+                    '<img src="' + thumb + '" alt="" style="width:100%;height:72px;object-fit:cover;border-radius:7px;" />' +
+                    '<div style="display:flex;gap:4px;">' +
+                      '<button type="button" class="btn btn-ruby btn-mini" style="flex:1;padding:4px;font-size:10px;" data-send-bg="' + full + '">As BG</button>' +
+                      '<button type="button" class="btn btn-white btn-mini" style="flex:1;padding:4px;font-size:10px;" data-send-png="' + full + '">As PNG</button>' +
+                    '</div></div>';
+                }).join('') +
+              '</div>'
+            : '<div style="font-size:11.5px;color:#845460;margin-top:6px;">No images matched "' + cleanQuery.replace(/</g, '&lt;') + '". Try simpler English keywords.</div>';
+
+          aiRow.innerHTML =
+            '<div class="msg-bubble">' +
+              '<div class="msg-sender"><span>PicsArt &amp; Pinterest AI</span><span class="msg-skill-tag">Auto-Downloaded</span></div>' +
+              '<div>' + analysis.replace(/</g, '&lt;') + '</div>' +
+              gridHtml +
+            '</div>';
+
+          aiRow.addEventListener('click', function (ev) {
+            const bgB = ev.target.closest('[data-send-bg]');
+            if (bgB) { loadToEditor(bgB.dataset.sendBg, 'bg', false); return; }
+            const pngB = ev.target.closest('[data-send-png]');
+            if (pngB) { loadToEditor(pngB.dataset.sendPng, 'overlay', false); }
+          });
+
+          if (items.length) {
+            const bestUrl = items[0].url || items[0].thumbnail;
+            const autoMode = /png|sticker|overlay|icon/i.test(req) ? 'overlay' : 'bg';
+            if (bestUrl) loadToEditor(bestUrl, autoMode, true);
+          }
+          feed.scrollTop = feed.scrollHeight;
+        }, true);
+      }
+    })();
+  </script>
+
 </body>
 </html>
