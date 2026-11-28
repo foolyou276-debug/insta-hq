@@ -167,6 +167,29 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public class AppBridge {
+
+        @JavascriptInterface
+        public void updateProgressNotification(String title, String detail, int progress, int max, boolean done) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            NotificationCompat.Builder nb = new NotificationCompat.Builder(MainActivity.this, CHANNEL_ID)
+                    .setSmallIcon(done ? android.R.drawable.stat_sys_download_done : android.R.drawable.stat_notify_sync)
+                    .setContentTitle(title)
+                    .setContentText(detail)
+                    .setOnlyAlertOnce(!done)
+                    .setOngoing(!done)
+                    .setAutoCancel(done);
+            if (!done) {
+                nb.setProgress(max, progress, false);
+            } else {
+                nb.setProgress(0, 0, false);
+            }
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(7701, nb.build());
+        }
+
         @JavascriptInterface
         public void startVoiceInput() {
             runOnUiThread(() -> {

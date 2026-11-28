@@ -199,6 +199,20 @@
     .toast.show { opacity: 1; }
     .hidden-input { display: none; }
   </style>
+
+  <style id="team-memory-progress-css">
+    .mission-progress-bar {
+      display: none; padding: 7px 12px; background: rgba(255,255,255,0.88);
+      border-bottom: 1px solid rgba(185,19,61,0.14);
+      flex-direction: column; gap: 5px;
+    }
+    .mission-progress-bar.active { display: flex; }
+    .mp-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #931032; }
+    .mp-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(185,19,61,0.14); overflow: hidden; }
+    .mp-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #ef2b52, #b9133d); transition: width 0.35s ease; }
+    .mp-done-list { display: flex; flex-wrap: wrap; gap: 5px; font-size: 10px; font-weight: 700; color: #15803d; }
+  </style>
+
 </head>
 <body>
   <div class="liquid-bg" aria-hidden="true"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
@@ -248,6 +262,11 @@
         </div>
       </header>
 
+            <div class="mission-progress-bar" id="missionProgressBar">
+        <div class="mp-top"><span id="mpLabel">Working...</span><span id="mpPct">0%</span></div>
+        <div class="mp-track"><div class="mp-fill" id="mpFill"></div></div>
+        <div class="mp-done-list" id="mpDoneList"></div>
+      </div>
       <section class="chat-feed" id="chatFeed" aria-live="polite"></section>
       <div class="quick-chips" id="quickChips"></div>
 
@@ -1749,6 +1768,184 @@
         document.getElementById('approvalModal').classList.remove('open');
         toast('Approved: HQ Reel saved & caption copied for Instagram upload');
       });
+    })();
+  </script>
+
+
+  <script id="team-memory-pipeline-js">
+    (function () {
+      const MEM_KEY = 'insta_hq_shared_memory_v1';
+      const STATE_KEY = 'insta_hq_v6_custom_dps';
+      const GKEY = 'insta_hq_gemini_cfg_v1';
+
+      function loadMem() {
+        try { return JSON.parse(localStorage.getItem(MEM_KEY) || '{"company":[],"agents":{}}'); } catch (e) { return { company: [], agents: {} }; }
+      }
+      function saveMem(m) {
+        try { localStorage.setItem(MEM_KEY, JSON.stringify(m)); } catch (e) {}
+      }
+      function remember(agentId, note) {
+        const m = loadMem();
+        m.company = (m.company || []).concat([note]).slice(-12);
+        m.agents = m.agents || {};
+        m.agents[agentId] = (m.agents[agentId] || []).concat([note]).slice(-10);
+        saveMem(m);
+      }
+      function getMemoryContext(agentId) {
+        const m = loadMem();
+        const shared = (m.company || []).slice(-6).join('\n- ');
+        const mine = ((m.agents && m.agents[agentId]) || []).slice(-6).join('\n- ');
+        return (shared ? ('\nSHARED COMPANY MEMORY:\n- ' + shared) : '') + (mine ? ('\nYOUR PERSONAL MEMORY:\n- ' + mine) : '');
+      }
+
+      function setProgress(label, pct, doneAgents, isDone) {
+        const bar = document.getElementById('missionProgressBar');
+        const lbl = document.getElementById('mpLabel');
+        const pctEl = document.getElementById('mpPct');
+        const fill = document.getElementById('mpFill');
+        const doneEl = document.getElementById('mpDoneList');
+        if (bar) bar.classList.add('active');
+        if (lbl) lbl.textContent = label;
+        if (pctEl) pctEl.textContent = pct + '%';
+        if (fill) fill.style.width = pct + '%';
+        if (doneEl) doneEl.innerHTML = doneAgents.map(function (n) { return '<span class="mini-pill-ok">' + n + ': Done</span>'; }).join('');
+        if (window.AndroidBridge && window.AndroidBridge.updateProgressNotification) {
+          const doneTxt = doneAgents.length ? ('Done: ' + doneAgents.join(', ')) : label;
+          window.AndroidBridge.updateProgressNotification(
+            isDone ? 'INSTA HQ — All Tasks Done (100%)' : ('INSTA HQ — Working (' + pct + '%)'),
+            doneTxt,
+            pct,
+            100,
+            Boolean(isDone)
+          );
+        }
+        if (isDone && bar) {
+          setTimeout(function () { bar.classList.remove('active'); }, 6000);
+        }
+      }
+
+      async function callGeminiWithMem(agent, sysPrompt, userMsg, useSearch) {
+        const cfg = JSON.parse(localStorage.getItem(GKEY) || '{}');
+        const keys = (cfg.keys && cfg.keys.length ? cfg.keys : (cfg.apiKey ? [cfg.apiKey] : [])).filter(Boolean);
+        if (!keys.length) return null;
+        let web = '';
+        if (useSearch && window.AndroidBridge && window.AndroidBridge.webSearch) {
+          try { web = window.AndroidBridge.webSearch(userMsg) || ''; } catch (e) {}
+        }
+        const fullSys = sysPrompt +
+          '\nLANGUAGE RULE: Always reply in natural Hinglish without emojis. Address teammates by name when handing off work.' +
+          getMemoryContext(agent.id) +
+          (web ? ('\nLIVE WEB RESEARCH:\n' + web) : '');
+
+        const models = [cfg.model || 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']
+          .filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+        let lastErr = 'API limit reached';
+        for (let off = 0; off < keys.length; off++) {
+          const k = keys[((cfg.activeIdx || 0) + off) % keys.length];
+          for (const m of models) {
+            const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(k);
+            const r = await fetch(u, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                system_instruction: { parts: [{ text: fullSys }] },
+                contents: [{ role: 'user', parts: [{ text: userMsg }] }]
+              })
+            });
+            const d = await r.json();
+            if (r.ok) {
+              const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+              return { text: parts.map(function (x) { return x.text || ''; }).join('\n').trim(), model: m };
+            }
+            lastErr = (d && d.error && d.error.message) ? d.error.message : ('HTTP ' + r.status);
+            if (r.status === 400 || r.status === 403) break;
+          }
+        }
+        throw new Error(lastErr);
+      }
+
+      // Intercept Company HQ submissions to run full collaborative multi-agent pipeline with live progress + notification bar
+      const chatForm = document.getElementById('chatForm');
+      const chatInput = document.getElementById('chatInput');
+      if (chatForm && chatInput) {
+        chatForm.addEventListener('submit', async function (e) {
+          const activeBtn = document.querySelector('.roster-btn.active');
+          if (!activeBtn || activeBtn.dataset.chat !== 'hq') return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const task = chatInput.value.trim();
+          if (!task) return;
+          chatInput.value = '';
+
+          const st = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+          const agents = st.agents || [];
+          const findAg = function (id) { return agents.find(function (a) { return a.id === id; }); };
+          const pipeline = [findAg('ag-researcher'), findAg('ag-creator'), findAg('ag-editor'), findAg('ag-caption')].filter(Boolean);
+
+          const feed = document.getElementById('chatFeed');
+          const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          st.chats = st.chats || {};
+          st.chats.hq = st.chats.hq || [];
+          st.chats.hq.push({ sender: 'boss', text: task, time: now });
+          localStorage.setItem(STATE_KEY, JSON.stringify(st));
+
+          function appendBubble(sender, avatar, name, skill, text) {
+            const row = document.createElement('div');
+            row.className = sender === 'boss' ? 'msg-row boss' : 'msg-row ai';
+            const cleanHtml = String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            if (sender === 'boss') {
+              row.innerHTML = '<div class="msg-bubble"><div>' + cleanHtml + '</div><div class="msg-time">' + now + '</div></div>';
+            } else {
+              row.innerHTML = '<img class="avatar avatar-sm" src="' + avatar + '" alt="" /><div class="msg-bubble"><div class="msg-sender"><span>' + name + '</span><span class="msg-skill-tag">' + skill + '</span></div><div>' + cleanHtml + '</div><div class="msg-time">' + now + '</div></div>';
+            }
+            feed.appendChild(row);
+            feed.scrollTop = feed.scrollHeight;
+          }
+
+          appendBubble('boss', '', '', '', task);
+          remember('hq', 'Boss Task: ' + task.slice(0, 140));
+
+          const doneNames = [];
+          let handoffChain = 'Boss Order: ' + task;
+          setProgress('Starting Company HQ Pipeline...', 8, doneNames, false);
+
+          for (let i = 0; i < pipeline.length; i++) {
+            const ag = pipeline[i];
+            const nextAg = pipeline[i + 1];
+            const startPct = Math.round(((i + 0.3) / pipeline.length) * 100);
+            setProgress(ag.name + ' is working...', startPct, doneNames, false);
+
+            const stepPrompt = handoffChain +
+              '\n\nYour Role: ' + ag.name + ' (' + ag.role + '). ' +
+              (nextAg ? ('Talk briefly to ' + nextAg.name + ' at the end to hand off your exact output.') : 'Write the final video-matched TITLE, DESCRIPTION, HASHTAGS, and KEYWORDS/TAGS based on the exact video plan above.');
+
+            try {
+              const res = await callGeminiWithMem(ag, ag.prompt, stepPrompt, ag.id === 'ag-researcher');
+              if (res && res.text) {
+                handoffChain += '\n\n[' + ag.name + ' Output]:\n' + res.text.slice(0, 900);
+                remember(ag.id, ag.name + ' finished on "' + task.slice(0, 60) + '": ' + res.text.slice(0, 140));
+                st.chats.hq.push({ sender: ag.id, text: res.text, skill: res.model, time: now });
+                localStorage.setItem(STATE_KEY, JSON.stringify(st));
+                appendBubble(ag.id, ag.avatar, ag.name, res.model, res.text);
+                doneNames.push(ag.name);
+                const donePct = Math.round(((i + 1) / pipeline.length) * 100);
+                setProgress(ag.name + ' Done', donePct, doneNames, i === pipeline.length - 1);
+              }
+            } catch (err) {
+              appendBubble(ag.id, ag.avatar, ag.name, 'API Notice', 'Error: ' + (err.message || 'Check Gemini Multi-API'));
+              break;
+            }
+          }
+
+          if (doneNames.length) {
+            const summary = 'Mission Done Report:\n' + doneNames.map(function (n) { return '- ' + n + ': Done'; }).join('\n') + '\n\nSabhi AI employees ka kaam complete ho gaya hai aur memory mein save ho gaya hai.';
+            st.chats.hq.push({ sender: pipeline[0].id, text: summary, skill: '100% Complete', time: now });
+            localStorage.setItem(STATE_KEY, JSON.stringify(st));
+            appendBubble(pipeline[0].id, pipeline[0].avatar, 'Company HQ', '100% Complete', summary);
+            setProgress('All AI Tasks Done', 100, doneNames, true);
+          }
+        }, true);
+      }
     })();
   </script>
 
