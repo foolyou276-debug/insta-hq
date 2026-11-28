@@ -195,14 +195,15 @@ public class MainActivity extends AppCompatActivity {
                 BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
                 StringBuilder sb = new StringBuilder();
                 String line;
-                while ((line = br.readLine()) != null && sb.length() < 35000) sb.append(line).append("
-");
+                while ((line = br.readLine()) != null && sb.length() < 35000) {
+                    sb.append(line).append("\n");
+                }
                 br.close();
                 String clean = sb.toString()
                         .replaceAll("(?s)<script.*?</script>", " ")
                         .replaceAll("(?s)<style.*?</style>", " ")
                         .replaceAll("<[^>]+>", " ")
-                        .replaceAll("\s+", " ")
+                        .replaceAll("\\s+", " ")
                         .trim();
                 return clean.length() > 2600 ? clean.substring(0, 2600) : clean;
             } catch (Exception e) {
@@ -241,8 +242,7 @@ public class MainActivity extends AppCompatActivity {
         if (reqCode == VOICE_REQ && resCode == Activity.RESULT_OK && data != null) {
             ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if (matches != null && !matches.isEmpty()) {
-                String spoken = matches.get(0).replace("\", "\\").replace("'", "\'").replace("
-", " ");
+                String spoken = matches.get(0).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
                 webView.evaluateJavascript("window.onVoiceText && window.onVoiceText('" + spoken + "');", null);
             }
             return;
@@ -253,7 +253,9 @@ public class MainActivity extends AppCompatActivity {
                 if (data.getClipData() != null) {
                     int count = data.getClipData().getItemCount();
                     results = new Uri[count];
-                    for (int i = 0; i < count; i++) results[i] = data.getClipData().getItemAt(i).getUri();
+                    for (int i = 0; i < count; i++) {
+                        results[i] = data.getClipData().getItemAt(i).getUri();
+                    }
                 } else if (data.getData() != null) {
                     results = new Uri[]{data.getData()};
                 }
