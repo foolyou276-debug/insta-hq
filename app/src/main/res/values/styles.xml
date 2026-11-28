@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.InstaHQ" parent="Theme.AppCompat.Light.NoActionBar">
+    <style name="Theme.InstaRX" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:statusBarColor">#b9133d</item>
     </style>
 </resources>
