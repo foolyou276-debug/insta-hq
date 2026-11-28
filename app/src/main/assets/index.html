@@ -379,6 +379,7 @@
           <div class="dot-dropdown" id="dotDropdown">
             <button type="button" class="dot-item" data-open="geminiModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg><span>Gemini Multi-API</span></span></button>
             <button type="button" class="dot-item" data-open="elevenModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line></svg><span>ElevenLabs Voice API</span></span></button>
+            <button type="button" class="dot-item" data-open="assetModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg><span>PicsArt &amp; PNG Assets</span></span></button>
             <button type="button" class="dot-item" data-open="videoModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line><line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg><span>Video Editor Studio</span></span></button>
             <button type="button" class="dot-item" data-open="igModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1"></circle></svg><span>Instagram Account</span></span></button>
             <button type="button" class="dot-item" id="ddPromptItem" data-open="promptModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg><span>System Prompt</span></span></button>
@@ -511,6 +512,24 @@
           </div>
           <audio id="vedVoiceTrack" style="width:100%;height:34px;display:none;" controls></audio>
           <div id="vedVoiceInfo" style="font-size:11.5px;color:#15803d;font-weight:700;">Voiceover Track: None (generate in ElevenLabs Voice AI)</div>
+          <div class="ved-row">
+            <div>
+              <label class="field-lbl" for="vedOverlayMode">Asset Layer Mode</label>
+              <select class="input-glass" id="vedOverlayMode">
+                <option value="none">No Overlay</option>
+                <option value="overlay">PNG Sticker Overlay</option>
+                <option value="bg">Typography Background</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-lbl" for="vedChroma">Green Screen Remove</label>
+              <select class="input-glass" id="vedChroma">
+                <option value="off" selected>Off</option>
+                <option value="on">On (Chroma Key)</option>
+              </select>
+            </div>
+          </div>
+          <div id="vedAssetInfo" style="font-size:11px;color:#931032;font-weight:700;">Asset Layer: None (send from PicsArt Asset AI)</div>
           <div id="vedStatus" style="font-size:11.5px; color:var(--crimson-700); font-weight:600;">Import a video clip to start editing.</div>
         </div>
       </div>
@@ -2216,6 +2235,183 @@
         sp.classList.add('done');
         setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 600);
       }, 1250);
+    })();
+  </script>
+
+
+  <!-- SECTION 10: PICSART & VISUAL ASSETS HUB -->
+  <div class="modal-bg" id="assetModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="serif" style="font-size:20px;">PicsArt Asset AI — PNGs, BGs &amp; Green Screen</h3>
+        <button class="btn btn-white icon-btn" id="closeAssetModal" type="button">✕</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+        <button type="button" class="chip-btn" data-asset-q="typography dark aesthetic background hd">Typography BG</button>
+        <button type="button" class="chip-btn" data-asset-q="transparent png sticker overlay for reels">Transparent PNG</button>
+        <button type="button" class="chip-btn" data-asset-q="green screen subscribe effects overlay">Green Screen</button>
+        <button type="button" class="chip-btn" data-asset-q="picsart luxury crimson white background">PicsArt BG</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+        <input class="input-glass" id="assetUrlInput" type="text" placeholder="Paste PicsArt / PNG / BG image URL or import from device..." style="flex:1;min-width:180px;" />
+        <button class="btn btn-white" id="assetLoadUrlBtn" type="button">Load URL</button>
+        <button class="btn btn-ruby" id="assetImportFileBtn" type="button">Import PNG / BG</button>
+        <input class="hidden-input" id="assetFileInput" type="file" accept="image/*" />
+      </div>
+      <div id="assetPreviewWrap" style="flex:1;min-height:170px;background:rgba(255,255,255,0.86);border:1px solid rgba(185,19,61,0.16);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;gap:10px;">
+        <img id="assetPrevImg" alt="" style="max-width:100%;max-height:180px;border-radius:10px;display:none;" />
+        <div id="assetPrevMsg" style="font-size:12px;color:#845460;">Load a PNG, Typography Background, or Green Screen asset to send directly to Video Editor AI.</div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;">
+        <button class="btn btn-white" id="sendAsBgBtn" type="button">Send as Background</button>
+        <button class="btn btn-ruby" id="sendAsPngBtn" type="button">Send as PNG Overlay to Editor</button>
+      </div>
+    </div>
+  </div>
+
+  <script id="picsart-asset-employee-js">
+    (function () {
+      const STATE_KEY = 'insta_hq_v6_custom_dps';
+      window.INSTA_HQ_OVERLAY_IMG = null;
+
+      // Ensure 9th Employee (PicsArt Asset AI) exists in saved roster
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (raw) {
+          const st = JSON.parse(raw);
+          st.agents = st.agents || [];
+          if (!st.agents.some(function (a) { return a.id === 'ag-picsart'; })) {
+            const ref = st.agents.find(function (a) { return a.id === 'ag-editor'; }) || st.agents[0];
+            st.agents.push({
+              id: 'ag-picsart',
+              name: 'PicsArt Asset AI',
+              role: 'PNGs, BGs & Green Screen',
+              voice: 'Kore',
+              level: 5,
+              avatar: ref ? ref.avatar : '',
+              prompt: 'You are PicsArt Asset AI for Insta RX. Analyze what visual assets Video Editor AI needs for the current Reel (Typography Backgrounds, Transparent PNG stickers, Motion BGs, Green Screen overlays). Give exact search queries, PicsArt asset ideas, color palettes, and layering instructions in Hinglish. Never use emojis.',
+              skills: ['sk-obscura', 'sk-vedit']
+            });
+            st.chats = st.chats || {};
+            st.chats['ag-picsart'] = [{
+              sender: 'ag-picsart',
+              text: 'PicsArt Asset AI ready. Tell me your Reel topic and I will plan and send Typography Backgrounds, Transparent PNGs, and Green Screen assets straight to Video Editor AI.',
+              skill: 'PicsArt Asset Finder',
+              time: 'Now'
+            }];
+            localStorage.setItem(STATE_KEY, JSON.stringify(st));
+          }
+        }
+      } catch (e) {}
+
+      function toast(msg) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = msg; t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 2400);
+      }
+
+      const modal = document.getElementById('assetModal');
+      const prevImg = document.getElementById('assetPrevImg');
+      const prevMsg = document.getElementById('assetPrevMsg');
+      let loadedAssetSrc = '';
+
+      document.getElementById('closeAssetModal').addEventListener('click', function () { modal.classList.remove('open'); });
+      document.querySelector('[data-open="assetModal"]').addEventListener('click', function () { modal.classList.add('open'); });
+
+      modal.addEventListener('click', function (e) {
+        const qBtn = e.target.closest('[data-asset-q]');
+        if (!qBtn) return;
+        const q = qBtn.dataset.assetQ;
+        if (window.AndroidBridge && window.AndroidBridge.webSearch) {
+          prevMsg.textContent = 'Searching PicsArt & web assets for: ' + q + '...';
+          setTimeout(function () {
+            const res = window.AndroidBridge.webSearch(q) || '';
+            prevMsg.textContent = res ? ('Found asset ideas: ' + res.slice(0, 220)) : 'Search ready. Paste any PNG/BG URL or tap Import PNG / BG.';
+          }, 50);
+        } else {
+          prevMsg.textContent = 'Query selected: ' + q + '. Tap Import PNG / BG or paste an image URL.';
+        }
+      });
+
+      document.getElementById('assetLoadUrlBtn').addEventListener('click', function () {
+        const u = document.getElementById('assetUrlInput').value.trim();
+        if (!u) return toast('Paste an image URL first');
+        loadedAssetSrc = u;
+        prevImg.crossOrigin = 'anonymous';
+        prevImg.src = u;
+        prevImg.style.display = 'block';
+        prevMsg.textContent = 'Asset loaded. Send to Video Editor below.';
+      });
+
+      document.getElementById('assetImportFileBtn').addEventListener('click', function () {
+        document.getElementById('assetFileInput').click();
+      });
+      document.getElementById('assetFileInput').addEventListener('change', function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        loadedAssetSrc = URL.createObjectURL(f);
+        prevImg.src = loadedAssetSrc;
+        prevImg.style.display = 'block';
+        prevMsg.textContent = 'Loaded: ' + f.name;
+      });
+
+      function sendToEditor(mode) {
+        if (!loadedAssetSrc) return toast('Load or import a PNG/BG asset first');
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function () {
+          window.INSTA_HQ_OVERLAY_IMG = img;
+          const sel = document.getElementById('vedOverlayMode');
+          const info = document.getElementById('vedAssetInfo');
+          if (sel) sel.value = mode;
+          if (info) info.textContent = 'Asset Layer Active: ' + (mode === 'bg' ? 'Typography Background' : 'PNG Sticker Overlay');
+          modal.classList.remove('open');
+          document.getElementById('videoModal').classList.add('open');
+          toast('Asset sent to Video Editor Studio');
+        };
+        img.onerror = function () { toast('Could not load image URL (try Import PNG / BG)'); };
+        img.src = loadedAssetSrc;
+      }
+
+      document.getElementById('sendAsBgBtn').addEventListener('click', function () { sendToEditor('bg'); });
+      document.getElementById('sendAsPngBtn').addEventListener('click', function () { sendToEditor('overlay'); });
+
+      // Layer PNG/BG + Real-time Green Screen Chroma Key onto Video Editor Canvas
+      const vedCanvas = document.getElementById('vedCanvas');
+      if (vedCanvas) {
+        const ctx = vedCanvas.getContext('2d');
+        setInterval(function () {
+          const vModal = document.getElementById('videoModal');
+          if (!vModal || !vModal.classList.contains('open')) return;
+          const mode = (document.getElementById('vedOverlayMode') && document.getElementById('vedOverlayMode').value) || 'none';
+          const chroma = (document.getElementById('vedChroma') && document.getElementById('vedChroma').value) === 'on';
+          if (chroma) {
+            try {
+              const frame = ctx.getImageData(0, 0, vedCanvas.width, vedCanvas.height);
+              const d = frame.data;
+              for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 1] > 110 && d[i + 1] > d[i] * 1.35 && d[i + 1] > d[i + 2] * 1.35) {
+                  d[i + 3] = 0;
+                }
+              }
+              ctx.putImageData(frame, 0, 0);
+            } catch (e) {}
+          }
+          if (window.INSTA_HQ_OVERLAY_IMG && mode !== 'none') {
+            if (mode === 'bg') {
+              ctx.save();
+              ctx.globalCompositeOperation = 'destination-over';
+              ctx.drawImage(window.INSTA_HQ_OVERLAY_IMG, 0, 0, vedCanvas.width, vedCanvas.height);
+              ctx.restore();
+            } else {
+              const w = vedCanvas.width * 0.42;
+              const h = (window.INSTA_HQ_OVERLAY_IMG.height / (window.INSTA_HQ_OVERLAY_IMG.width || 1)) * w;
+              ctx.drawImage(window.INSTA_HQ_OVERLAY_IMG, (vedCanvas.width - w) / 2, vedCanvas.height * 0.14, w, h);
+            }
+          }
+        }, 60);
+      }
     })();
   </script>
 
