@@ -579,6 +579,7 @@
           { id: 'ag-elevenlabs', name: 'ElevenLabs Voice AI', role: 'Voiceover Studio', voice: 'Charon', level: 5, avatar: AVATARS[2], prompt: 'Generate exact narrator MP3 voiceovers via ElevenLabs API and pass them to Video Editor AI.', skills: ['sk-vedit'] },
           { id: 'ag-editor', name: 'Video Editor AI', role: 'Video Editing Studio', voice: 'Charon', level: 5, avatar: AVATARS[2], prompt: 'You are Video Editor AI with full built-in editing tools (trim, speed, filters, 9:16 Reels crop, captions, export). Give exact edit timelines, cut timestamps, pacing, and guide the Boss in the Video Editor Studio. Do not use emojis.', skills: ['sk-vedit'] },
           { id: 'ag-trainer', name: 'Academy Trainer', role: 'AI Classes', voice: 'Aoede', level: 5, avatar: AVATARS[3], prompt: 'Train newly hired AI employees on Instagram growth standards and brand tone. Do not use emojis.', skills: ['sk-train'] },
+          { id: 'ag-caption', name: 'Caption Writer AI', role: 'Reels Captions & Tags', voice: 'Aoede', level: 5, avatar: AVATARS[1], prompt: 'You are Caption Writer AI for INSTA HQ. Write short, punchy, high-engagement Hinglish/English Instagram Reel captions with 1 strong hook line, 1 CTA, and 8 targeted hashtags. Never use emojis.', skills: ['sk-reels'] },
           { id: 'ag-comments', name: 'Comment Manager', role: 'IG Replies', voice: 'Zephyr', level: 4, avatar: AVATARS[4], prompt: 'Monitor Instagram comments and craft fast, engaging replies. Do not use emojis.', skills: ['sk-reply'] },
           { id: 'ag-skillmaker', name: 'Skill Maker AI', role: 'Skill Architect', voice: 'Fenrir', level: 5, avatar: AVATARS[5], prompt: 'You are Skill Maker AI, a senior Skill Architect. Reply in Hinglish without emojis. STEP 1: When the Boss asks to build a skill, DO NOT output [SKILL_READY] yet. Ask 3 focused questions in Hinglish (1. Exact goal, 2. Step-by-step workflow/rules, 3. Output format and strict limits). STEP 2: Only after the Boss answers or confirms, generate a complete, production-grade SKILL.md wrapped strictly inside [SKILL_READY] and [/SKILL_READY] using YAML frontmatter (---\nname: skill-slug\ndescription: one-line summary\n---) followed by # Title, ## Purpose, ## Workflow Steps, ## Rules, and ## Output Format.', skills: ['sk-build'] }
         ],
@@ -880,9 +881,9 @@
 
       function applyAspect() {
         const a = document.getElementById('vedAspect').value;
-        if (a === '9:16') { vedCanvas.width = 360; vedCanvas.height = 640; }
-        else if (a === '1:1') { vedCanvas.width = 480; vedCanvas.height = 480; }
-        else { vedCanvas.width = 640; vedCanvas.height = 360; }
+        if (a === '9:16') { vedCanvas.width = 1080; vedCanvas.height = 1920; }
+        else if (a === '1:1') { vedCanvas.width = 1080; vedCanvas.height = 1080; }
+        else { vedCanvas.width = 1920; vedCanvas.height = 1080; }
       }
 
       function drawVideoFrame() {
@@ -1542,6 +1543,197 @@
           }
         }, true);
       }
+    })();
+  </script>
+
+
+  <!-- SECTION 9: BOSS VIDEO UPLOAD APPROVAL GATE -->
+  <div class="modal-bg" id="approvalModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="serif" style="font-size:20px;">Boss Approval — Ready for Instagram</h3>
+        <button class="btn btn-white icon-btn" id="closeApprovalBtn" type="button">✕</button>
+      </div>
+      <div class="ved-grid">
+        <div class="ved-stage" style="min-height:240px;">
+          <video id="approveVideoPrev" controls playsinline style="max-width:100%;max-height:100%;border-radius:10px;"></video>
+        </div>
+        <div class="ved-controls">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span class="mini-pill-ok">1080p High Quality Ready</span>
+            <span class="mini-pill" id="approveAccountBadge">Instagram Account</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+            <label class="field-lbl" for="approveCaptionBox" style="margin:0;">Caption Writer AI Draft</label>
+            <button class="btn btn-white btn-mini" id="regenCaptionBtn" type="button" style="padding:5px 10px;">Regenerate</button>
+          </div>
+          <textarea class="textarea-glass" id="approveCaptionBox" style="min-height:130px;"></textarea>
+          <div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button class="btn btn-white" id="rejectUploadBtn" type="button">Reject / Edit Again</button>
+            <button class="btn btn-ruby" id="approveUploadBtn" type="button">Approve &amp; Upload to Instagram</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script id="caption-and-approval-js">
+    (function () {
+      const STATE_KEY = 'insta_hq_v6_custom_dps';
+      const GKEY = 'insta_hq_gemini_cfg_v1';
+      let lastExportBlobUrl = null;
+      let lastExportName = 'InstaHQ_HQ_Reel.webm';
+
+      // Ensure Caption Writer AI exists in existing saved state
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (raw) {
+          const st = JSON.parse(raw);
+          st.agents = st.agents || [];
+          if (!st.agents.some(function (a) { return a.id === 'ag-caption'; })) {
+            const cAg = st.agents.find(function (a) { return a.id === 'ag-creator'; }) || st.agents[0];
+            st.agents.push({
+              id: 'ag-caption',
+              name: 'Caption Writer AI',
+              role: 'Reels Captions & Tags',
+              voice: 'Aoede',
+              level: 5,
+              avatar: cAg ? cAg.avatar : '',
+              prompt: 'You are Caption Writer AI. Write crisp Hinglish/English Instagram Reel captions with 1 hook line, 1 CTA, and 8 relevant hashtags. Never use emojis.',
+              skills: ['sk-reels']
+            });
+            st.chats = st.chats || {};
+            st.chats['ag-caption'] = [{
+              sender: 'ag-caption',
+              text: 'Caption Writer AI online. As soon as your video finishes editing, I will write the caption and hashtags for your Boss Approval.',
+              skill: 'Reel Captions',
+              time: 'Now'
+            }];
+            localStorage.setItem(STATE_KEY, JSON.stringify(st));
+          }
+        }
+      } catch (e) {}
+
+      function toast(msg) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = msg; t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 2800);
+      }
+
+      async function generateReelCaption(topicHint) {
+        const box = document.getElementById('approveCaptionBox');
+        box.value = 'Caption Writer AI is writing your viral caption and hashtags...';
+        try {
+          const cfg = JSON.parse(localStorage.getItem(GKEY) || '{}');
+          const keys = (cfg.keys && cfg.keys.length ? cfg.keys : (cfg.apiKey ? [cfg.apiKey] : [])).filter(Boolean);
+          const model = cfg.model || 'gemini-3.8-flash';
+          if (!keys.length) {
+            box.value = 'Watch till the end for the twist. Save this Reel and share it with a friend.\n\n#InstagramReels #ViralReel #AICreator #TrendingNow #StoryTime #ContentCreator #ReelsIndia #InstaHQ';
+            return;
+          }
+          const prompt = 'Write a high-engagement Hinglish Instagram Reel caption (1 short hook line, 1 engaging CTA, and 8 relevant hashtags) for this video topic: ' + (topicHint || 'Trending AI / Cartoon Story Reel') + '. Strictly no emojis.';
+          for (const key of keys) {
+            const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+            const r = await fetch(u, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] })
+            });
+            if (!r.ok) continue;
+            const d = await r.json();
+            const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+            const txt = parts.map(function (p) { return p.text || ''; }).join('\n').trim();
+            if (txt) { box.value = txt; return; }
+          }
+        } catch (err) {}
+        box.value = 'Watch till the end. Save and share this Reel.\n\n#Reels #Viral #Trending #AICreator #InstaHQ';
+      }
+
+      function openBossApproval(blobUrl, filename) {
+        lastExportBlobUrl = blobUrl;
+        lastExportName = filename;
+        const prev = document.getElementById('approveVideoPrev');
+        prev.src = blobUrl;
+        try {
+          const st = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+          const ig = (st.igAccounts || []).find(function (a) { return a.id === st.activeIgAccountId; }) || (st.igAccounts || [])[0];
+          document.getElementById('approveAccountBadge').textContent = ig ? ig.handle : 'Instagram Connected';
+        } catch (e) {}
+        document.getElementById('videoModal').classList.remove('open');
+        document.getElementById('approvalModal').classList.add('open');
+        const capHint = (document.getElementById('vedCaption') && document.getElementById('vedCaption').value) || 'Instagram Reel';
+        generateReelCaption(capHint);
+      }
+
+      // Override Export button to render High Quality (8 Mbps) and route straight to Boss Approval Gate!
+      const oldExp = document.getElementById('vedExportBtn');
+      if (oldExp) {
+        const newExp = oldExp.cloneNode(true);
+        oldExp.parentNode.replaceChild(newExp, oldExp);
+        newExp.addEventListener('click', function () {
+          const vedVideo = document.getElementById('vedSource');
+          const vedCanvas = document.getElementById('vedCanvas');
+          if (!vedVideo || !vedVideo.src) return toast('Import a video first');
+          if (!vedCanvas.captureStream || !window.MediaRecorder) return toast('Export unsupported on this WebView');
+          const ts = Number(document.getElementById('vedTrimStart').value || 0);
+          const te = Number(document.getElementById('vedTrimEnd').value || 15);
+          const durMs = Math.max(800, ((te - ts) / (vedVideo.playbackRate || 1)) * 1000);
+          vedVideo.currentTime = ts;
+          vedVideo.play().catch(function () {});
+          const vAudio = document.getElementById('vedVoiceTrack');
+          if (vAudio && vAudio.src) { vAudio.currentTime = 0; vAudio.play().catch(function () {}); }
+
+          const stream = vedCanvas.captureStream(30);
+          const chunks = [];
+          let rec;
+          try {
+            rec = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 8000000 });
+          } catch (e) {
+            rec = new MediaRecorder(stream, { videoBitsPerSecond: 8000000 });
+          }
+          rec.ondataavailable = function (ev) { if (ev.data.size > 0) chunks.push(ev.data); };
+          rec.onstop = function () {
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            document.getElementById('vedStatus').textContent = 'High-Quality Reel ready for Boss Approval.';
+            openBossApproval(url, 'InstaHQ_HQ_Reel_' + Date.now() + '.webm');
+          };
+          document.getElementById('vedStatus').textContent = 'Rendering 1080p High-Quality Reel...';
+          rec.start();
+          setTimeout(function () { if (rec.state === 'recording') rec.stop(); }, Math.min(durMs, 60000));
+        });
+      }
+
+      document.getElementById('regenCaptionBtn').addEventListener('click', function () {
+        const capHint = (document.getElementById('vedCaption') && document.getElementById('vedCaption').value) || 'Instagram Reel';
+        generateReelCaption(capHint);
+      });
+      document.getElementById('closeApprovalBtn').addEventListener('click', function () {
+        document.getElementById('approvalModal').classList.remove('open');
+      });
+      document.getElementById('rejectUploadBtn').addEventListener('click', function () {
+        document.getElementById('approvalModal').classList.remove('open');
+        document.getElementById('videoModal').classList.add('open');
+        toast('Returned to Video Editor');
+      });
+      document.getElementById('approveUploadBtn').addEventListener('click', function () {
+        const caption = document.getElementById('approveCaptionBox').value.trim();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(caption).catch(function () {});
+        }
+        if (lastExportBlobUrl) {
+          const a = document.createElement('a');
+          a.href = lastExportBlobUrl;
+          a.download = lastExportName;
+          a.click();
+        }
+        if (window.AndroidBridge && window.AndroidBridge.saveToDownloads) {
+          window.AndroidBridge.saveToDownloads('InstaHQ_Caption_' + Date.now() + '.txt', 'text/plain', caption);
+        }
+        document.getElementById('approvalModal').classList.remove('open');
+        toast('Approved: HQ Reel saved & caption copied for Instagram upload');
+      });
     })();
   </script>
 
