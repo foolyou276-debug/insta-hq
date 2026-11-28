@@ -14,6 +14,9 @@ import android.view.View;
 import android.view.WindowManager;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -45,6 +48,8 @@ public class MainActivity extends AppCompatActivity {
     private ValueCallback<Uri[]> filePathCallback;
     private static final int FILE_CHOOSER_REQ = 1001;
     private static final int PERM_REQ = 1002;
+    private static final int VOICE_REQ = 1003;
+    private TextToSpeech tts;
     private static final String CHANNEL_ID = "instahq_exports";
 
     @Override
@@ -58,6 +63,12 @@ public class MainActivity extends AppCompatActivity {
         enableFullScreen();
         requestRuntimePermissions();
         createNotificationChannel();
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                tts.setLanguage(new Locale("hi", "IN"));
+                tts.setSpeechRate(1.08f);
+            }
+        });
 
         webView = new WebView(this);
         setContentView(webView);
@@ -166,6 +177,42 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public class AppBridge {
+
+        @JavascriptInterface
+        public void speak(String text) {
+            if (tts == null || text == null || text.trim().isEmpty()) return;
+            String clean = text
+                    .replaceAll("\\*\\*|\\*|#|`|_", " ")
+                    .replaceAll("https?://\\S+", "")
+                    .replaceAll("\\s+", " ")
+                    .trim();
+            if (clean.length() > 1400) clean = clean.substring(0, 1400);
+            boolean hasHindi = clean.matches(".*[\\u0900-\\u097F].*");
+            tts.setLanguage(hasHindi ? new Locale("hi", "IN") : new Locale("en", "IN"));
+            tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "instahq_voice");
+        }
+
+        @JavascriptInterface
+        public void stopSpeak() {
+            if (tts != null) tts.stop();
+        }
+
+        @JavascriptInterface
+        public void startVoiceInput() {
+            runOnUiThread(() -> {
+                if (tts != null) tts.stop();
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
+                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to INSTA HQ AI...");
+                try {
+                    startActivityForResult(intent, VOICE_REQ);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Voice input unavailable", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
         @JavascriptInterface
         public String webSearch(String query) {
             try {
@@ -223,6 +270,14 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int reqCode, int resCode, Intent data) {
         super.onActivityResult(reqCode, resCode, data);
+        if (reqCode == VOICE_REQ && resCode == Activity.RESULT_OK && data != null) {
+            ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (matches != null && !matches.isEmpty()) {
+                String spoken = matches.get(0).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+                webView.evaluateJavascript("window.onVoiceText && window.onVoiceText('" + spoken + "');", null);
+            }
+            return;
+        }
         if (reqCode == FILE_CHOOSER_REQ && filePathCallback != null) {
             Uri[] results = null;
             if (resCode == Activity.RESULT_OK && data != null) {
@@ -239,5 +294,11 @@ public class MainActivity extends AppCompatActivity {
             filePathCallback.onReceiveValue(results);
             filePathCallback = null;
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) { tts.stop(); tts.shutdown(); }
+        super.onDestroy();
     }
 }

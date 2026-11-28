@@ -1974,5 +1974,100 @@
     })();
   </script>
 
+
+  <script id="voice-auto-speak-js">
+    (function () {
+      let autoSpeak = true;
+      let lastSpokenKey = '';
+
+      const composer = document.querySelector('.composer');
+      const chatInput = document.getElementById('chatInput');
+      const chatForm = document.getElementById('chatForm');
+      if (composer && !document.getElementById('micVoiceBtn')) {
+        const speakBtn = document.createElement('button');
+        speakBtn.type = 'button';
+        speakBtn.id = 'autoSpeakBtn';
+        speakBtn.className = 'btn btn-white icon-btn';
+        speakBtn.title = 'Auto-Read Replies';
+        speakBtn.textContent = '🔊';
+
+        const micBtn = document.createElement('button');
+        micBtn.type = 'button';
+        micBtn.id = 'micVoiceBtn';
+        micBtn.className = 'btn btn-white icon-btn';
+        micBtn.title = 'Talk to AI';
+        micBtn.textContent = '🎙️';
+
+        const sendBtn = composer.querySelector('button[type="submit"]');
+        composer.insertBefore(speakBtn, sendBtn);
+        composer.insertBefore(micBtn, sendBtn);
+
+        speakBtn.addEventListener('click', function () {
+          autoSpeak = !autoSpeak;
+          speakBtn.textContent = autoSpeak ? '🔊' : '🔇';
+          if (!autoSpeak) {
+            if (window.AndroidBridge && window.AndroidBridge.stopSpeak) window.AndroidBridge.stopSpeak();
+            else if (window.speechSynthesis) window.speechSynthesis.cancel();
+          }
+        });
+
+        micBtn.addEventListener('click', function () {
+          if (window.AndroidBridge && window.AndroidBridge.startVoiceInput) {
+            window.AndroidBridge.startVoiceInput();
+          } else {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) return;
+            const rec = new SR();
+            rec.lang = 'hi-IN';
+            rec.onresult = function (ev) {
+              const txt = ev.results[0][0].transcript;
+              window.onVoiceText(txt);
+            };
+            rec.start();
+          }
+        });
+      }
+
+      window.onVoiceText = function (txt) {
+        if (!txt || !chatInput || !chatForm) return;
+        chatInput.value = txt;
+        chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      };
+
+      function speakNow(text) {
+        if (!autoSpeak || !text) return;
+        if (window.AndroidBridge && window.AndroidBridge.speak) {
+          window.AndroidBridge.speak(text);
+        } else if (window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text.replace(/[*#_`]/g, ' '));
+          u.lang = /[\u0900-\u097F]/.test(text) ? 'hi-IN' : 'en-IN';
+          window.speechSynthesis.speak(u);
+        }
+      }
+
+      const feed = document.getElementById('chatFeed');
+      if (feed) {
+        let initDone = false;
+        setTimeout(function () { initDone = true; }, 1200);
+        new MutationObserver(function () {
+          if (!initDone) return;
+          const aiRows = feed.querySelectorAll('.msg-row.ai');
+          if (!aiRows.length) return;
+          const last = aiRows[aiRows.length - 1];
+          const bubble = last.querySelector('.msg-bubble');
+          const txtEl = bubble && bubble.children[1];
+          if (!txtEl) return;
+          const txt = (txtEl.textContent || '').trim();
+          const key = aiRows.length + ':' + txt.slice(0, 60);
+          if (txt && key !== lastSpokenKey && txt.indexOf('Gemini API error') === -1) {
+            lastSpokenKey = key;
+            speakNow(txt);
+          }
+        }).observe(feed, { childList: true });
+      }
+    })();
+  </script>
+
 </body>
 </html>
