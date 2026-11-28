@@ -1577,17 +1577,17 @@
       </div>
       <label class="field-lbl" for="geminiModelSelect">Latest Gemini Model</label>
       <select class="input-glass" id="geminiModelSelect">
-        <option value="gemini-3.8-flash">Gemini 3.8 Flash (Latest Stable • Recommended)</option>
-        <option value="gemini-4-argon">Gemini 4 Argon (Frontier Reasoning)</option>
-        <option value="gemini-4-carbon">Gemini 4 Carbon (Flagship)</option>
-        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Ultra Fast)</option>
-        <option value="gemini-omni-1.2-flash">Gemini Omni 1.2 Flash (Video/Audio/Text)</option>
+        <option value="gemini-3.8-flash">Gemini 3.8 Flash (Latest Stable • Free Tier)</option>
+        <option value="gemini-3.6-flash">Gemini 3.6 Flash (Fast • Free Tier)</option>
+        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Ultra Fast • Free Tier)</option>
+        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (Backup • Free Tier)</option>
+        <option value="gemini-4-argon">Gemini 4 Argon (Paid Tier)</option>
+        <option value="gemini-4-carbon">Gemini 4 Carbon (Paid Tier)</option>
       </select>
-      <label class="field-lbl" for="geminiKeyInput">Your Gemini API Key (AI Studio)</label>
+      <label class="field-lbl" for="geminiKeyInput">Your Gemini API Key (Google AI Studio)</label>
       <input class="input-glass" id="geminiKeyInput" type="password" placeholder="AIzaSy..." autocomplete="off" />
-      
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; flex-wrap:wrap;">
-        <button class="btn btn-white" id="exportChatBtn" type="button">Export Chat to Downloads</button>
+        <button class="btn btn-white" id="exportChatBtn" type="button">Export Chat</button>
         <button class="btn btn-ruby" type="submit">Save API Key</button>
       </div>
     </form>
@@ -1596,8 +1596,11 @@
   <script>
     (function () {
       const GKEY = 'insta_hq_gemini_cfg_v1';
-      let gcfg = { apiKey: '', model: 'gemini-3.8-flash', termuxUrl: 'http://127.0.0.1:8787' };
-      try { const r = localStorage.getItem(GKEY); if (r) gcfg = Object.assign(gcfg, JSON.parse(r)); } catch (e) {}
+      let gcfg = { apiKey: '', model: 'gemini-3.8-flash' };
+      try {
+        const r = localStorage.getItem(GKEY);
+        if (r) gcfg = Object.assign(gcfg, JSON.parse(r));
+      } catch (e) {}
 
       const headerBtns = document.querySelector('.header-btns');
       if (headerBtns) {
@@ -1607,31 +1610,37 @@
         gBtn.id = 'headerGeminiBtn';
         gBtn.textContent = gcfg.apiKey ? 'Gemini Live' : 'Gemini API';
         headerBtns.insertBefore(gBtn, headerBtns.firstChild);
-        gBtn.addEventListener('click', () => {
-          document.getElementById('geminiModelSelect').value = gcfg.model;
-          document.getElementById('geminiKeyInput').value = gcfg.apiKey;
-          
+        gBtn.addEventListener('click', function () {
+          document.getElementById('geminiModelSelect').value = gcfg.model || 'gemini-3.8-flash';
+          document.getElementById('geminiKeyInput').value = gcfg.apiKey || '';
           document.getElementById('geminiModal').classList.add('open');
         });
       }
 
-      document.getElementById('closeGeminiModal').addEventListener('click', () => document.getElementById('geminiModal').classList.remove('open'));
-      document.getElementById('geminiModal').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); });
+      document.getElementById('closeGeminiModal').addEventListener('click', function () {
+        document.getElementById('geminiModal').classList.remove('open');
+      });
+      document.getElementById('geminiModal').addEventListener('click', function (e) {
+        if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+      });
 
-      document.getElementById('geminiForm').addEventListener('submit', e => {
+      document.getElementById('geminiForm').addEventListener('submit', function (e) {
         e.preventDefault();
         gcfg.model = document.getElementById('geminiModelSelect').value;
         gcfg.apiKey = document.getElementById('geminiKeyInput').value.trim();
-        
         try { localStorage.setItem(GKEY, JSON.stringify(gcfg)); } catch (err) {}
         const b = document.getElementById('headerGeminiBtn');
         if (b) b.textContent = gcfg.apiKey ? 'Gemini Live' : 'Gemini API';
         document.getElementById('geminiModal').classList.remove('open');
         const t = document.getElementById('toast');
-        if (t) { t.textContent = 'Saved ' + gcfg.model; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); }
+        if (t) {
+          t.textContent = 'Saved ' + gcfg.model;
+          t.classList.add('show');
+          setTimeout(function () { t.classList.remove('show'); }, 2200);
+        }
       });
 
-      document.getElementById('exportChatBtn').addEventListener('click', () => {
+      document.getElementById('exportChatBtn').addEventListener('click', function () {
         const raw = localStorage.getItem('insta_hq_anime_bot_v3') || '{}';
         const filename = 'InstaHQ_Backup_' + Date.now() + '.json';
         if (window.AndroidBridge && window.AndroidBridge.saveToDownloads) {
@@ -1646,18 +1655,18 @@
       });
 
       window.INSTA_HQ_GEMINI = {
-        getConfig: () => gcfg,
-        async generate({ agentId, systemPrompt, userMessage, useSearch }) {
+        getConfig: function () { return gcfg; },
+        generate: async function (opts) {
           if (!gcfg.apiKey) return null;
           let liveWeb = '';
-          if (useSearch && window.AndroidBridge && window.AndroidBridge.webSearch) {
-            try { liveWeb = window.AndroidBridge.webSearch(userMessage) || ''; } catch (e) {}
+          if (opts.useSearch && window.AndroidBridge && window.AndroidBridge.webSearch) {
+            try { liveWeb = window.AndroidBridge.webSearch(opts.userMessage) || ''; } catch (e) {}
           }
           const finalSystem = liveWeb
-            ? (systemPrompt + '\n\nLIVE BUILT-IN WEB SEARCH RESULTS:\n' + liveWeb)
-            : systemPrompt;
+            ? (opts.systemPrompt + '\n\nLIVE BUILT-IN WEB SEARCH RESULTS:\n' + liveWeb)
+            : opts.systemPrompt;
           const chain = [gcfg.model, 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']
-            .filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+            .filter(function (v, idx, arr) { return v && arr.indexOf(v) === idx; });
           let lastErr = 'Request failed';
           for (const modelName of chain) {
             const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelName) + ':generateContent?key=' + encodeURIComponent(gcfg.apiKey);
@@ -1666,47 +1675,23 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 system_instruction: { parts: [{ text: finalSystem }] },
-                contents: [{ role: 'user', parts: [{ text: userMessage }] }]
+                contents: [{ role: 'user', parts: [{ text: opts.userMessage }] }]
               })
             });
             const d = await r.json();
             if (r.ok) {
               const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
-              return parts.map(x => x.text || '').join('\n').trim();
+              return parts.map(function (x) { return x.text || ''; }).join('\n').trim();
             }
-            lastErr = (d && d
+            lastErr = (d && d.error && d.error.message) ? d.error.message : ('HTTP '
 
-.error && d.error.message) ? d.error.message : ('HTTP ' + r.status);
+ + r.status);
             if (![429, 500, 503, 404].includes(r.status)) break;
           }
           throw new Error(lastErr);
         }
       };
-          async function tryCall(modelName, withSearch) {
-            const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelName) + ':generateContent?key=' + encodeURIComponent(gcfg.apiKey);
-            const reqBody = {
-              system_instruction: { parts: [{ text: systemPrompt }] },
-              contents: [{ role: 'user', parts: [{ text: userMessage }] }]
-            };
-            if (withSearch) reqBody.tools = [{ google_search: {} }];
-            const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reqBody) });
-            const d = await r.json();
-            return { ok: r.ok, status: r.status, data: d };
-          }
-          let resObj = await tryCall(gcfg.model, false);
-          if (!resObj.ok && (resObj.status === 429 || resObj.status === 404)) {
-            resObj = await tryCall('gemini-3.5-flash-lite', false);
-          }
-          const data = resObj.data;
-          if (!resObj.ok) {
-            throw new Error((data && data.error && data.error.message) ? data.error.message : ('HTTP ' + resObj.status));
-          }
-          const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
-          return parts.map(p => p.text || '').join('\n').trim();
-        }
-      };
     })();
   </script>
-
 </body>
 </html>
