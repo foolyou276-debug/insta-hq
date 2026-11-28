@@ -746,6 +746,39 @@
     .quick-chips.hidden { display: none !important; }
   </style>
 
+
+  <style id="three-dot-menu-css">
+    .header-btns { display: none !important; }
+    .dot-menu-wrap { position: relative; flex-shrink: 0; }
+    .dot-menu-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1px solid rgba(185, 19, 61, 0.2);
+      background: rgba(255, 255, 255, 0.92);
+      color: #931032; font-size: 18px; font-weight: 800;
+      display: grid; place-items: center; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(147, 16, 50, 0.12);
+    }
+    .dot-dropdown {
+      position: absolute; top: 40px; right: 0; width: 205px; z-index: 85;
+      background: linear-gradient(140deg, rgba(255, 255, 255, 0.96), rgba(255, 240, 243, 0.94));
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.96);
+      border-radius: 16px; padding: 6px;
+      box-shadow: 0 18px 36px -10px rgba(147, 16, 50, 0.28);
+      display: none; flex-direction: column; gap: 4px;
+    }
+    .dot-dropdown.open { display: flex; }
+    .dot-item {
+      border: none; background: transparent; width: 100%; text-align: left;
+      padding: 9px 11px; border-radius: 11px; font-family: inherit;
+      font-size: 12.5px; font-weight: 600; color: #260710; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .dot-item:hover, .dot-item:active { background: rgba(220, 20, 60, 0.1); color: #b9133d; }
+    .chat-header { overflow: visible !important; }
+    .chat-stage { overflow: visible !important; }
+  </style>
+
 </head>
 <body>
   <div class="liquid-bg" aria-hidden="true">
@@ -1721,5 +1754,43 @@
       };
     })();
   </script>
+
+  <script id="three-dot-menu-js">
+    (function () {
+      const header = document.querySelector('.chat-header');
+      if (!header || document.getElementById('dotMenuBtn')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'dot-menu-wrap';
+      wrap.innerHTML =
+        '<button type="button" class="dot-menu-btn" id="dotMenuBtn" aria-label="Menu">⋮</button>' +
+        '<div class="dot-dropdown" id="dotDropdown">' +
+          '<button type="button" class="dot-item" data-target="headerGeminiBtn"><span>Gemini API &amp; Model</span><span>⚡</span></button>' +
+          '<button type="button" class="dot-item" data-target="headerAccountBtn"><span>Instagram Account</span><span>@</span></button>' +
+          '<button type="button" class="dot-item" data-target="headerPromptBtn"><span>System Prompt</span><span>✎</span></button>' +
+          '<button type="button" class="dot-item" data-target="headerUploadBtn"><span>Upload Skill Folder</span><span>📁</span></button>' +
+          '<button type="button" class="dot-item" data-target="openHireBtn"><span>Hire New AI</span><span>+</span></button>' +
+        '</div>';
+      header.appendChild(wrap);
+
+      const btn = document.getElementById('dotMenuBtn');
+      const dd = document.getElementById('dotDropdown');
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        const pBtn = document.getElementById('headerPromptBtn');
+        const pItem = dd.querySelector('[data-target="headerPromptBtn"]');
+        if (pItem && pBtn) pItem.style.display = (pBtn.style.display === 'none') ? 'none' : 'flex';
+        dd.classList.toggle('open');
+      });
+      dd.addEventListener('click', function (e) {
+        const item = e.target.closest('[data-target]');
+        if (!item) return;
+        dd.classList.remove('open');
+        const orig = document.getElementById(item.dataset.target);
+        if (orig) orig.click();
+      });
+      document.addEventListener('click', function () { dd.classList.remove('open'); });
+    })();
+  </script>
+
 </body>
 </html>
