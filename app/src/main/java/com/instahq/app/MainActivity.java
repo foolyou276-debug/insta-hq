@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -27,7 +28,12 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.webkit.WebViewAssetLoader;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +54,9 @@ public class MainActivity extends AppCompatActivity {
         webView = new WebView(this);
         setContentView(webView);
 
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
+
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
@@ -56,7 +65,7 @@ public class MainActivity extends AppCompatActivity {
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
-        webView.addJavascriptInterface(new DownloadBridge(), "AndroidBridge");
+        webView.addJavascriptInterface(new AppBridge(), "AndroidBridge");
 
         final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -130,7 +139,36 @@ public class MainActivity extends AppCompatActivity {
         if (nm != null) nm.notify((int) (System.currentTimeMillis() % 10000), nb.build());
     }
 
-    public class DownloadBridge {
+    public class AppBridge {
+        @JavascriptInterface
+        public String webSearch(String query) {
+            try {
+                String q = URLEncoder.encode(query, "UTF-8");
+                URL url = new URL("https://lite.duckduckgo.com/lite/?q=" + q);
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null && sb.length() < 35000) {
+                    sb.append(line).append("\n");
+                }
+                br.close();
+                String clean = sb.toString()
+                        .replaceAll("(?s)<script.*?</script>", " ")
+                        .replaceAll("(?s)<style.*?</style>", " ")
+                        .replaceAll("<[^>]+>", " ")
+                        .replaceAll("\\s+", " ")
+                        .trim();
+                return clean.length() > 2600 ? clean.substring(0, 2600) : clean;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
         @JavascriptInterface
         public void saveToDownloads(String filename, String mimeType, String content) {
             try {

@@ -1585,8 +1585,7 @@
       </select>
       <label class="field-lbl" for="geminiKeyInput">Your Gemini API Key (AI Studio)</label>
       <input class="input-glass" id="geminiKeyInput" type="password" placeholder="AIzaSy..." autocomplete="off" />
-      <label class="field-lbl" for="termuxUrlInput">Optional Termux Backend URL (for instagrapi / Obscura)</label>
-      <input class="input-glass" id="termuxUrlInput" type="text" placeholder="http://127.0.0.1:8787" />
+      
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; flex-wrap:wrap;">
         <button class="btn btn-white" id="exportChatBtn" type="button">Export Chat to Downloads</button>
         <button class="btn btn-ruby" type="submit">Save API Key</button>
@@ -1611,7 +1610,7 @@
         gBtn.addEventListener('click', () => {
           document.getElementById('geminiModelSelect').value = gcfg.model;
           document.getElementById('geminiKeyInput').value = gcfg.apiKey;
-          document.getElementById('termuxUrlInput').value = gcfg.termuxUrl;
+          
           document.getElementById('geminiModal').classList.add('open');
         });
       }
@@ -1623,7 +1622,7 @@
         e.preventDefault();
         gcfg.model = document.getElementById('geminiModelSelect').value;
         gcfg.apiKey = document.getElementById('geminiKeyInput').value.trim();
-        gcfg.termuxUrl = document.getElementById('termuxUrlInput').value.trim() || 'http://127.0.0.1:8787';
+        
         try { localStorage.setItem(GKEY, JSON.stringify(gcfg)); } catch (err) {}
         const b = document.getElementById('headerGeminiBtn');
         if (b) b.textContent = gcfg.apiKey ? 'Gemini Live' : 'Gemini API';
@@ -1650,11 +1649,39 @@
         getConfig: () => gcfg,
         async generate({ agentId, systemPrompt, userMessage, useSearch }) {
           if (!gcfg.apiKey) return null;
-          const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gcfg.model) + ':generateContent?key=' + encodeURIComponent(gcfg.apiKey);
-          const body = {
-            system_instruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: userMessage }] }]
-          };
+          let liveWeb = '';
+          if (useSearch && window.AndroidBridge && window.AndroidBridge.webSearch) {
+            try { liveWeb = window.AndroidBridge.webSearch(userMessage) || ''; } catch (e) {}
+          }
+          const finalSystem = liveWeb
+            ? (systemPrompt + '\n\nLIVE BUILT-IN WEB SEARCH RESULTS:\n' + liveWeb)
+            : systemPrompt;
+          const chain = [gcfg.model, 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']
+            .filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+          let lastErr = 'Request failed';
+          for (const modelName of chain) {
+            const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelName) + ':generateContent?key=' + encodeURIComponent(gcfg.apiKey);
+            const r = await fetch(u, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                system_instruction: { parts: [{ text: finalSystem }] },
+                contents: [{ role: 'user', parts: [{ text: userMessage }] }]
+              })
+            });
+            const d = await r.json();
+            if (r.ok) {
+              const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+              return parts.map(x => x.text || '').join('\n').trim();
+            }
+            lastErr = (d && d
+
+.error && d.error.message) ? d.error.message : ('HTTP ' + r.status);
+            if (![429, 500, 503, 404].includes(r.status)) break;
+          }
+          throw new Error(lastErr);
+        }
+      };
           async function tryCall(modelName, withSearch) {
             const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelName) + ':generateContent?key=' + encodeURIComponent(gcfg.apiKey);
             const reqBody = {
