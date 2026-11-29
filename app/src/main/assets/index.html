@@ -3476,35 +3476,99 @@
 </script>
 <script id="instarx-concise-fastvoice-patch">
 (function(){
-  if (window.__INSTARX_CONCISE_FASTVOICE__) return;
-  window.__INSTARX_CONCISE_FASTVOICE__ = true;
+  if (window.__INSTARX_GROUP_CALL_V2__) return;
+  window.__INSTARX_GROUP_CALL_V2__ = true;
 
-  // 1. Track active audio elements so new reply voice NEVER waits for old audio
-  var activeAudios = [];
-  var OrigAudio = window.Audio;
-  if (OrigAudio) {
-    window.Audio = function(src){
-      stopAllVoices();
-      var a = new OrigAudio(src);
-      activeAudios.push(a);
-      return a;
-    };
-    window.Audio.prototype = OrigAudio.prototype;
+  // 1. Real Group Conference Call Audio Queue (No cutoffs, no dropped messages, plays turn-by-turn)
+  var voiceQueue = [];
+  var currentAudio = null;
+  var isPlaying = false;
+
+  function updateCallBadge(active){
+    var pill = document.getElementById('instarxCallPill');
+    if (!active){
+      if (pill) pill.style.display = 'none';
+      return;
+    }
+    if (!pill){
+      pill = document.createElement('button');
+      pill.id = 'instarxCallPill';
+      pill.style.cssText = 'position:fixed;top:10px;right:62px;z-index:9999;padding:5px 12px;border-radius:999px;border:1.5px solid rgba(200,30,50,0.45);background:rgba(255,255,255,0.94);color:#b8182b;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(200,30,50,0.14);';
+      pill.onclick = function(){ window.stopGroupCallQueue(); };
+      document.body.appendChild(pill);
+    }
+    var waiting = voiceQueue.length;
+    pill.textContent = waiting > 0 ? ('Team Call Live (' + (waiting + 1) + ' queued) • Stop') : 'Team Call Live • Stop';
+    pill.style.display = 'inline-block';
   }
 
-  function stopAllVoices(){
+  window.stopGroupCallQueue = function(){
+    voiceQueue = [];
+    isPlaying = false;
+    if (currentAudio){
+      try { currentAudio.pause(); currentAudio.currentTime = 0; } catch(e){}
+      currentAudio = null;
+    }
     try {
-      activeAudios.forEach(function(a){ try { a.pause(); a.currentTime = 0; } catch(e){} });
-      activeAudios = [];
-      document.querySelectorAll('audio').forEach(function(a){ try { a.pause(); a.currentTime = 0; } catch(e){} });
       if (window.speechSynthesis) window.speechSynthesis.cancel();
     } catch(e){}
+    updateCallBadge(false);
+  };
+
+  function playNextInCall(){
+    if (voiceQueue.length === 0){
+      isPlaying = false;
+      currentAudio = null;
+      updateCallBadge(false);
+      return;
+    }
+    isPlaying = true;
+    var item = voiceQueue.shift();
+    currentAudio = item.audio;
+    updateCallBadge(true);
+
+    var done = false;
+    function finishTurn(){
+      if (done) return;
+      done = true;
+      setTimeout(playNextInCall, 220);
+    }
+    currentAudio.addEventListener('ended', finishTurn, {once:true});
+    currentAudio.addEventListener('error', finishTurn, {once:true});
+
+    try {
+      var p = item.origPlay.call(currentAudio);
+      if (p && typeof p.catch === 'function') {
+        p.catch(function(){ finishTurn(); });
+      }
+    } catch(e){
+      finishTurn();
+    }
   }
 
-  // Stop voice immediately when Boss sends a new message
-  document.addEventListener('submit', function(){ stopAllVoices(); }, true);
+  // Wrap Audio.prototype.play so every AI voice joins the Group Call queue cleanly
+  var origAudioPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function(){
+    // Only queue Audio elements (never block Video Editor / Flow video preview players)
+    if (this.tagName === 'AUDIO' && !this.hasAttribute('data-bypass-queue')) {
+      var audioEl = this;
+      if (!isPlaying && voiceQueue.length === 0) {
+        voiceQueue.push({ audio: audioEl, origPlay: origAudioPlay });
+        playNextInCall();
+        return Promise.resolve();
+      } else {
+        voiceQueue.push({ audio: audioEl, origPlay: origAudioPlay });
+        updateCallBadge(true);
+        return Promise.resolve();
+      }
+    }
+    return origAudioPlay.apply(this, arguments);
+  };
 
-  // 2. Intercept Gemini API calls to enforce SHORT, clear Hinglish replies + FAST TTS
+  // When Boss sends a new message, team stops old call and listens to Boss immediately
+  document.addEventListener('submit', function(){ window.stopGroupCallQueue(); }, true);
+
+  // 2. Keep all AI replies SHORT (2-4 crisp Hinglish lines) + clean TTS text
   var origFetch = window.fetch;
   if (origFetch) {
     window.fetch = function(input, init){
@@ -3515,8 +3579,6 @@
           var isMedia = url.indexOf('-image') !== -1 || url.indexOf('omni') !== -1;
 
           if (isTts) {
-            // Keep TTS payload short (max 220 chars) so voice starts in ~1 second instead of waiting
-            stopAllVoices();
             var ttsBody = JSON.parse(init.body);
             if (ttsBody.contents && ttsBody.contents[0] && ttsBody.contents[0].parts) {
               ttsBody.contents[0].parts.forEach(function(p){
@@ -3525,8 +3587,8 @@
                   var prefix = prefixMatch ? prefixMatch[1] : '';
                   var spoken = prefix ? p.text.slice(prefix.length) : p.text;
                   spoken = spoken.replace(/\[FLOW_PROMPT\][\s\S]*?\[\/FLOW_PROMPT\]/gi, '').replace(/[#*_`]/g, '').trim();
-                  if (spoken.length > 210) {
-                    var cut = spoken.slice(0, 210);
+                  if (spoken.length > 220) {
+                    var cut = spoken.slice(0, 220);
                     var lastDot = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('?'), cut.lastIndexOf('!'), cut.lastIndexOf('\n'));
                     spoken = (lastDot > 70 ? cut.slice(0, lastDot + 1) : cut).trim();
                   }
@@ -3536,12 +3598,11 @@
             }
             init = Object.assign({}, init, { body: JSON.stringify(ttsBody) });
           } else if (!isMedia && url.indexOf(':generateContent') !== -1) {
-            // Enforce SHORT, crisp, easy-to-understand Boss-friendly replies for all AI employees
             var body = JSON.parse(init.body);
             var rawStr = init.body.toLowerCase();
             var wantsLong = rawStr.indexOf('skill_ready') !== -1 || rawStr.indexOf('detail me') !== -1 || rawStr.indexOf('full script') !== -1 || rawStr.indexOf('lamba') !== -1;
 
-            var conciseRule = "\n\nCRITICAL BOSS COMMUNICATION RULE: Reply ONLY in simple, clear Hinglish (Roman Hindi) with ZERO emojis. Keep your answer VERY SHORT and easy to understand — strictly 2 to 4 short lines (maximum 45 to 60 words). Speak directly to Boss like a sharp team member. Do NOT write long paragraphs, essays, or unnecessary explanations unless Boss explicitly asks for full detail.";
+            var conciseRule = "\n\nCRITICAL BOSS COMMUNICATION RULE: Reply ONLY in simple, clear Hinglish (Roman Hindi) with ZERO emojis. Keep your answer VERY SHORT and easy to understand — strictly 2 to 4 short lines (maximum 45 to 60 words). Speak directly to Boss like a real team member on a group call. Do NOT write long paragraphs unless Boss explicitly asks for full detail.";
 
             if (body.systemInstruction && body.systemInstruction.parts && body.systemInstruction.parts[0]) {
               if (body.systemInstruction.parts[0].text.indexOf('CRITICAL BOSS COMMUNICATION RULE') === -1) {
