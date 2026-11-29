@@ -2921,5 +2921,187 @@
       });
     })();
   </script>
+
+  <script id="autonomous-video-creator-js">
+    (function () {
+      const GKEY = 'insta_hq_gemini_cfg_v1';
+      const EL_KEY = 'insta_hq_elevenlabs_v1';
+
+      function toast(msg) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = msg; t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 2600);
+      }
+
+      async function geminiPost(model, key, bodyObj, ms) {
+        const ctrl = new AbortController();
+        const tm = setTimeout(function () { ctrl.abort(); }, ms || 25000);
+        try {
+          const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+          const r = await fetch(u, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: ctrl.signal,
+            body: JSON.stringify(bodyObj)
+          });
+          const d = await r.json();
+          return { ok: r.ok, status: r.status, data: d };
+        } finally {
+          clearTimeout(tm);
+        }
+      }
+
+      const chatForm = document.getElementById('chatForm');
+      const chatInput = document.getElementById('chatInput');
+      if (!chatForm || !chatInput) return;
+
+      chatForm.addEventListener('submit', async function (e) {
+        const active = document.querySelector('.roster-btn.active');
+        if (!active || active.dataset.chat !== 'ag-creator') return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const idea = chatInput.value.trim();
+        if (!idea) return;
+        chatInput.value = '';
+
+        const feed = document.getElementById('chatFeed');
+        const bossDiv = document.createElement('div');
+        bossDiv.className = 'msg-row boss';
+        bossDiv.innerHTML = '<div class="msg-bubble"><div>' + idea.replace(/</g, '&lt;') + '</div></div>';
+        feed.appendChild(bossDiv);
+
+        const aiDiv = document.createElement('div');
+        aiDiv.className = 'msg-row ai';
+        aiDiv.innerHTML = '<div class="msg-bubble"><div class="msg-sender"><span>Video Creator AI</span><span class="msg-skill-tag">Auto Creating</span></div><div>Step 1/3: Writing script and video scene prompt from your idea...</div></div>';
+        feed.appendChild(aiDiv);
+        feed.scrollTop = feed.scrollHeight;
+
+        const cfg = JSON.parse(localStorage.getItem(GKEY) || '{}');
+        const keys = (cfg.keys && cfg.keys.length ? cfg.keys : (cfg.apiKey ? [cfg.apiKey] : [])).filter(Boolean);
+        if (!keys.length) {
+          aiDiv.innerHTML = '<div class="msg-bubble"><div class="msg-sender"><span>Video Creator AI</span><span class="msg-skill-tag">Setup</span></div><div>Add your Gemini API key in Three-Dot menu -> Gemini Multi-API first.</div></div>';
+          return;
+        }
+        const key = keys[(cfg.activeIdx || 0) % keys.length];
+        const textModel = cfg.model || 'gemini-3.8-flash';
+
+        let scriptTxt = '';
+        let visualPrompt = 'Vertical 9:16 stylized 2D cartoon animation scene about: ' + idea + ', vibrant lighting, clean composition';
+        let titleTxt = idea.slice(0, 60);
+
+        // STEP 1: Auto Script + Visual Prompt
+        try {
+          const r1 = await geminiPost(textModel, key, {
+            contents: [{ role: 'user', parts: [{ text: 'Boss video idea: "' + idea + '". Reply strictly in this format without emojis:\nTITLE: <5-8 word title>\nSCRIPT: <short 20-second spoken Hinglish narration>\nVIDEO_PROMPT: <vivid English visual prompt for 9:16 vertical animated video generation>' }] }]
+          }, 15000);
+          if (r1.ok) {
+            const out = ((r1.data.candidates && r1.data.candidates[0] && r1.data.candidates[0].content && r1.data.candidates[0].content.parts) || []).map(function (p) { return p.text || ''; }).join('\n');
+            const tm = out.match(/TITLE:\s*(.+)/i);
+            const sm = out.match(/SCRIPT:\s*([\s\S]*?)(?=VIDEO_PROMPT:|$)/i);
+            const vm = out.match(/VIDEO_PROMPT:\s*([\s\S]+)/i);
+            if (tm) titleTxt = tm[1].trim();
+            if (sm) scriptTxt = sm[1].trim();
+            if (vm) visualPrompt = vm[1].trim();
+          }
+        } catch (err) {}
+
+        aiDiv.querySelector('.msg-bubble div:nth-child(2)').textContent = 'Step 2/3: Auto-generating video / visual scene via Google Omni & Nano Banana...';
+
+        // STEP 2: Auto Generate Video (gemini-omni-1.2-flash) with automatic fallback to Nano Banana 2 visual
+        let mediaHtml = '';
+        let mediaNote = '';
+        let generatedMediaSrc = '';
+        let generatedMime = '';
+        for (const mModel of ['gemini-omni-1.2-flash', 'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image']) {
+          try {
+            const rm = await geminiPost(mModel, key, {
+              contents: [{ role: 'user', parts: [{ text: visualPrompt }] }]
+            }, 35000);
+            if (!rm.ok) continue;
+            const parts = (rm.data.candidates && rm.data.candidates[0] && rm.data.candidates[0].content && rm.data.candidates[0].content.parts) || [];
+            const med = parts.find(function (p) { return p.inlineData && p.inlineData.data; });
+            if (med) {
+              generatedMime = med.inlineData.mimeType || 'image/png';
+              generatedMediaSrc = 'data:' + generatedMime + ';base64,' + med.inlineData.data;
+              mediaNote = 'Generated automatically via ' + mModel;
+              if (generatedMime.startsWith('video/')) {
+                mediaHtml = '<video controls playsinline src="' + generatedMediaSrc + '" style="width:100%;max-height:220px;border-radius:10px;margin-top:8px;"></video>';
+              } else {
+                mediaHtml = '<img src="' + generatedMediaSrc + '" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-top:8px;" />';
+              }
+              break;
+            }
+          } catch (err) {}
+        }
+
+        // STEP 3: Auto Voiceover via ElevenLabs if key is saved
+        let audioHtml = '';
+        let voiceBlobUrl = '';
+        try {
+          const elCfg = JSON.parse(localStorage.getItem(EL_KEY) || '{}');
+          if (elCfg.apiKey && scriptTxt) {
+            aiDiv.querySelector('.msg-bubble div:nth-child(2)').textContent = 'Step 3/3: Generating narrator voiceover via ElevenLabs...';
+            const vid = elCfg.customVoice || elCfg.voiceId || 'pNInz6obpgDQGcFmaJgB';
+            const er = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(vid), {
+              method: 'POST',
+              headers: { 'xi-api-key': elCfg.apiKey, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+              body: JSON.stringify({ text: scriptTxt, model_id: 'eleven_multilingual_v2', voice_settings: { stability: elCfg.stability || 0.5, similarity_boost: 0.75 } })
+            });
+            if (er.ok) {
+              voiceBlobUrl = URL.createObjectURL(await er.blob());
+              audioHtml = '<audio controls src="' + voiceBlobUrl + '" style="width:100%;height:34px;margin-top:8px;"></audio>';
+            }
+          }
+        } catch (err) {}
+
+        // Auto-load generated visual/audio into Video Editor Studio
+        if (generatedMediaSrc && !generatedMime.startsWith('video/')) {
+          const im = new Image();
+          im.onload = function () {
+            window.INSTA_HQ_OVERLAY_IMG = im;
+            const sel = document.getElementById('vedOverlayMode');
+            if (sel) sel.value = 'bg';
+          };
+          im.src = generatedMediaSrc;
+        }
+        if (voiceBlobUrl) {
+          const va = document.getElementById('vedVoiceTrack');
+          if (va) { va.src = voiceBlobUrl; va.style.display = 'block'; }
+        }
+
+        aiDiv.innerHTML =
+          '<div class="msg-bubble">' +
+            '<div class="msg-sender"><span>Video Creator AI</span><span class="msg-skill-tag">' + (mediaNote || 'Script & Plan Ready') + '</span></div>' +
+            '<div><strong>' + titleTxt.replace(/</g, '&lt;') + '</strong>\n\n' + (scriptTxt || 'Script ready for your idea.').replace(/</g, '&lt;') + '</div>' +
+            mediaHtml +
+            audioHtml +
+            '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn btn-ruby btn-mini open-ed-now" style="padding:6px 11px;">Open in Video Editor</button>' +
+              (generatedMediaSrc ? '' : '<button type="button" class="btn btn-white btn-mini open-flow-now" style="padding:6px 11px;">Generate Video in Google Flow</button>') +
+            '</div>' +
+          '</div>';
+
+        const edB = aiDiv.querySelector('.open-ed-now');
+        if (edB) edB.addEventListener('click', function () {
+          if (generatedMediaSrc && generatedMime.startsWith('video/')) {
+            const vs = document.getElementById('vedSource');
+            if (vs) vs.src = generatedMediaSrc;
+          }
+          document.getElementById('videoModal').classList.add('open');
+        });
+        const flB = aiDiv.querySelector('.open-flow-now');
+        if (flB) flB.addEventListener('click', function () {
+          const inp = document.getElementById('flowPromptInp');
+          if (inp) inp.value = visualPrompt;
+          document.getElementById('flowMcpModal').classList.add('open');
+        });
+
+        feed.scrollTop = feed.scrollHeight;
+        toast('Video Creator AI finished your video package');
+      }, true);
+    })();
+  </script>
+
 </body>
 </html>
