@@ -3105,8 +3105,8 @@
 
 <script id="instarx-auto-flow-patch">
 (function(){
-  if (window.__INSTARX_AUTO_FLOW_V3__) return;
-  window.__INSTARX_AUTO_FLOW_V3__ = true;
+  if (window.__INSTARX_AUTO_FLOW_V4__) return;
+  window.__INSTARX_AUTO_FLOW_V4__ = true;
 
   window.__FLOW_LAST_IDEA__ = '';
   window.__FLOW_LAST_PROMPT__ = '';
@@ -3131,16 +3131,69 @@
     return name.toLowerCase().indexOf('video creator') !== -1;
   }
 
-  function ensureDock(){
-    var dock = document.getElementById('instarx-flow-dock');
-    if (dock) return dock;
-    var feed = document.getElementById('chatFeed');
-    if (!feed || !feed.parentNode) return null;
-    dock = document.createElement('div');
-    dock.id = 'instarx-flow-dock';
-    dock.style.cssText = 'padding:0 14px;';
-    feed.parentNode.insertBefore(dock, feed.nextSibling);
-    return dock;
+  function ensureHeaderBar(){
+    var bar = document.getElementById('instarx-flow-header-bar');
+    if (bar) return bar;
+    var header = document.querySelector('.chat-header') || (document.getElementById('headerName') && document.getElementById('headerName').closest('header, .chat-header, .topbar'));
+    bar = document.createElement('div');
+    bar.id = 'instarx-flow-header-bar';
+    bar.style.cssText = 'display:none;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.92);border:1px solid rgba(200,30,50,0.32);font-size:11px;font-weight:700;color:#b8182b;max-width:290px;white-space:nowrap;overflow:hidden;margin-left:auto;margin-right:8px;';
+    if (header){
+      var dotWrap = header.querySelector('.dot-menu-wrap, #menuBtn, .menu-btn');
+      if (dotWrap && dotWrap.parentNode === header) {
+        header.insertBefore(bar, dotWrap);
+      } else {
+        header.appendChild(bar);
+      }
+    } else {
+      bar.style.position = 'fixed';
+      bar.style.top = '12px';
+      bar.style.right = '140px';
+      bar.style.zIndex = '9997';
+      document.body.appendChild(bar);
+    }
+    return bar;
+  }
+
+  function showSlimStatus(shortText, showWatch){
+    var bar = ensureHeaderBar();
+    bar.style.display = 'inline-flex';
+    bar.innerHTML =
+      '<span style="overflow:hidden;text-overflow:ellipsis;max-width:170px;">' + escapeHtml(shortText) + '</span>' +
+      (showWatch ? '<button onclick="window.toggleFlowLiveWatch()" style="padding:2px 8px;border-radius:999px;border:1px solid #c81e32;background:#fff;color:#c81e32;font-size:10px;font-weight:700;cursor:pointer;">Watch</button>' : '') +
+      '<button onclick="document.getElementById(\'instarx-flow-header-bar\').style.display=\'none\'" style="border:none;background:transparent;color:#8a444d;font-size:11px;font-weight:700;cursor:pointer;padding:0 2px;">X</button>';
+  }
+
+  function showPreviewModal(text, videoSrc){
+    window.__FLOW_PREVIEW_DATA__ = videoSrc;
+    window.__FLOW_AWAITING_REVIEW__ = true;
+    showSlimStatus('Video Ready', false);
+    var old = document.getElementById('instarxFlowPreviewModal');
+    if (old) old.remove();
+    var m = document.createElement('div');
+    m.id = 'instarxFlowPreviewModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(42,21,24,0.38);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;';
+    m.innerHTML =
+      '<div style="width:100%;max-width:440px;border-radius:18px;background:rgba(255,255,255,0.97);border:1.5px solid rgba(200,30,50,0.34);box-shadow:0 16px 40px rgba(200,30,50,0.18);padding:16px;color:#2a1518;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+          '<div style="font-weight:800;color:#b8182b;font-size:14px;">Boss Video Preview & Approval</div>' +
+          '<button onclick="document.getElementById(\'instarxFlowPreviewModal\').remove()" style="border:none;background:transparent;color:#8a444d;font-weight:700;cursor:pointer;">X</button>' +
+        '</div>' +
+        '<div style="font-size:12px;margin-bottom:10px;line-height:1.4;">' + escapeHtml(text) + '</div>' +
+        '<div style="border-radius:12px;overflow:hidden;background:#12080a;margin-bottom:12px;">' +
+          '<video src="' + videoSrc + '" controls autoplay loop playsinline style="width:100%;max-height:210px;display:block;"></video>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+          '<button onclick="window.bossApproveFlowVideo()" style="padding:7px 14px;border-radius:999px;border:none;background:#c81e32;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Approve & Editor</button>' +
+          '<button onclick="window.bossOpenImproveBox()" style="padding:7px 14px;border-radius:999px;border:1.5px solid #c81e32;background:#fff;color:#c81e32;font-weight:700;font-size:12px;cursor:pointer;">Improve</button>' +
+          '<button onclick="window.bossRegenerateFlowVideo()" style="padding:7px 14px;border-radius:999px;border:1.5px solid rgba(200,30,50,0.32);background:rgba(200,30,50,0.06);color:#7a101d;font-weight:700;font-size:12px;cursor:pointer;">Regenerate</button>' +
+        '</div>' +
+        '<div id="instarxImproveWrap" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid rgba(200,30,50,0.16);">' +
+          '<input id="instarxImproveInput" type="text" placeholder="Kya improve karna hai?" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1.5px solid rgba(200,30,50,0.32);font-size:12px;margin-bottom:8px;" />' +
+          '<button onclick="window.bossSubmitImprove()" style="padding:6px 14px;border-radius:999px;border:none;background:#b8182b;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Rebuild Video</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
   }
 
   window.triggerAutonomousFlowVideo = function(cleanPrompt, originalIdea){
@@ -3148,67 +3201,13 @@
     window.__FLOW_LAST_PROMPT__ = cleanPrompt.trim();
     if (originalIdea) window.__FLOW_LAST_IDEA__ = originalIdea;
     window.__FLOW_AWAITING_REVIEW__ = false;
-
-    // Close any manual Google Flow modal if it opened
-    try {
-      document.querySelectorAll('.modal, .modal-backdrop, [id*="flow" i][id*="modal" i], [id*="mcp" i][id*="modal" i]').forEach(function(m){
-        if (m.id !== 'academyMcpModal' && m.style && m.style.display !== 'none' && m.classList.contains('open')) {
-          m.classList.remove('open');
-        }
-      });
-    } catch(e){}
-
-    if (typeof updateHeaderProgress === 'function') {
-      updateHeaderProgress(20, 'Video Creator AI: Auto-creating video in Google Flow...');
-    }
+    var oldModal = document.getElementById('instarxFlowPreviewModal');
+    if (oldModal) oldModal.remove();
     if (window.AndroidBridge && window.AndroidBridge.autoCreateFlowVideo){
       window.AndroidBridge.autoCreateFlowVideo(window.__FLOW_LAST_PROMPT__, '9:16');
-      renderFlowCard('status', 'Video Creator AI aapke logged-in Google Flow account me khud video bana raha hai. Ready hote hi yahin preview dikhayega.', true);
-    } else {
-      renderFlowCard('status', 'Android APK Flow Engine active nahi mila. Latest Insta RX APK install karein.', false);
+      showSlimStatus('Flow: Starting...', true);
     }
   };
-
-  function renderFlowCard(mode, text, showWatchBtn, videoSrc){
-    var dock = ensureDock();
-    if (!dock) return;
-    var card = document.createElement('div');
-    card.id = 'instarx-live-flow-card';
-    card.style.cssText = 'margin:8px 0 10px 0;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,0.95);border:1.5px solid rgba(200,30,50,0.34);box-shadow:0 6px 22px rgba(200,30,50,0.12);font-size:13px;color:#2a1518;';
-
-    if (mode === 'preview' && videoSrc){
-      window.__FLOW_PREVIEW_DATA__ = videoSrc;
-      window.__FLOW_AWAITING_REVIEW__ = true;
-      card.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-          '<div style="font-weight:700;color:#b8182b;font-size:14px;">Video Creator AI — Boss Preview & Approval</div>' +
-          '<button onclick="document.getElementById(\'instarx-flow-dock\').innerHTML=\'\'" style="border:none;background:transparent;color:#8a444d;font-weight:700;cursor:pointer;">X</button>' +
-        '</div>' +
-        '<div style="margin-bottom:8px;line-height:1.45;">' + escapeHtml(text) + '</div>' +
-        '<div style="border-radius:12px;overflow:hidden;border:1px solid rgba(200,30,50,0.22);background:#12080a;max-width:300px;margin-bottom:10px;">' +
-          '<video id="instarxFlowPreviewVideo" src="' + videoSrc + '" controls autoplay loop playsinline style="width:100%;max-height:220px;display:block;"></video>' +
-        '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-          '<button onclick="window.bossApproveFlowVideo()" style="padding:8px 14px;border-radius:999px;border:none;background:#c81e32;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Approve & Send to Editor</button>' +
-          '<button onclick="window.bossOpenImproveBox()" style="padding:8px 14px;border-radius:999px;border:1.5px solid #c81e32;background:#fff;color:#c81e32;font-weight:700;font-size:12px;cursor:pointer;">Improve Video</button>' +
-          '<button onclick="window.bossRegenerateFlowVideo()" style="padding:8px 14px;border-radius:999px;border:1.5px solid rgba(200,30,50,0.35);background:rgba(200,30,50,0.06);color:#7a101d;font-weight:700;font-size:12px;cursor:pointer;">Regenerate Full Video</button>' +
-        '</div>' +
-        '<div id="instarxImproveWrap" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(200,30,50,0.16);">' +
-          '<input id="instarxImproveInput" type="text" placeholder="Kya improve karna hai? (e.g. brighter lighting, faster cuts)" style="width:100%;box-sizing:border-box;padding:8px 11px;border-radius:10px;border:1.5px solid rgba(200,30,50,0.32);background:#fff;color:#2a1518;font-size:12px;margin-bottom:8px;" />' +
-          '<button onclick="window.bossSubmitImprove()" style="padding:7px 14px;border-radius:999px;border:none;background:#b8182b;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Apply Improvement & Rebuild</button>' +
-        '</div>';
-    } else {
-      card.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-          '<div style="font-weight:700;color:#b8182b;">Video Creator AI — Autonomous Google Flow</div>' +
-          '<button onclick="document.getElementById(\'instarx-flow-dock\').innerHTML=\'\'" style="border:none;background:transparent;color:#8a444d;font-weight:700;cursor:pointer;">X</button>' +
-        '</div>' +
-        '<div style="line-height:1.45;">' + escapeHtml(text) + '</div>' +
-        (showWatchBtn ? '<div style="margin-top:8px;display:flex;gap:8px;"><button onclick="window.toggleFlowLiveWatch()" style="padding:6px 12px;border-radius:999px;border:1px solid #c81e32;background:#fff;color:#c81e32;font-weight:600;font-size:12px;cursor:pointer;">Watch AI Live</button></div>' : '');
-    }
-    dock.innerHTML = '';
-    dock.appendChild(card);
-  }
 
   window.bossApproveFlowVideo = function(){
     window.__FLOW_AWAITING_REVIEW__ = false;
@@ -3218,7 +3217,13 @@
       if (vid && src){ vid.src = src; vid.load(); }
       window.__LAST_GENERATED_VIDEO_SRC__ = src;
     } catch(e){}
-    renderFlowCard('status', 'Approved! Video ko Video Editor Studio me auto-load kar diya gaya hai.', false);
+    var m = document.getElementById('instarxFlowPreviewModal');
+    if (m) m.remove();
+    showSlimStatus('Approved • Sent to Editor', false);
+    setTimeout(function(){
+      var b = document.getElementById('instarx-flow-header-bar');
+      if (b) b.style.display = 'none';
+    }, 3500);
   };
 
   window.bossOpenImproveBox = function(){
@@ -3228,41 +3233,32 @@
 
   window.bossSubmitImprove = function(customFeedback){
     var inp = document.getElementById('instarxImproveInput');
-    var fb = (customFeedback || (inp ? inp.value : '') || '').trim();
-    if (!fb) fb = 'Higher visual quality, smoother camera motion, richer lighting, sharper details';
-    var improvedPrompt = (window.__FLOW_LAST_PROMPT__ || 'Cinematic 9:16 vertical Instagram Reel') + '. Improvements requested by Boss: ' + fb;
-    window.triggerAutonomousFlowVideo(improvedPrompt);
+    var fb = (customFeedback || (inp ? inp.value : '') || '').trim() || 'Higher quality, smoother motion, better lighting';
+    window.triggerAutonomousFlowVideo((window.__FLOW_LAST_PROMPT__ || 'Cinematic 9:16 vertical Reel') + '. Improve: ' + fb);
   };
 
   window.bossRegenerateFlowVideo = function(){
-    var base = window.__FLOW_LAST_IDEA__ || window.__FLOW_LAST_PROMPT__ || 'Cinematic 9:16 vertical Instagram Reel';
-    var freshPrompt = 'Fresh completely new creative take, different camera angles and visual composition, 9:16 vertical Instagram Reel, studio quality lighting: ' + base;
-    window.triggerAutonomousFlowVideo(freshPrompt, base);
+    var base = window.__FLOW_LAST_IDEA__ || window.__FLOW_LAST_PROMPT__ || 'Cinematic 9:16 vertical Reel';
+    window.triggerAutonomousFlowVideo('Fresh new creative take, 9:16 vertical Reel, studio quality: ' + base, base);
   };
 
   window.onFlowAutoEvent = function(type, msg, data){
     if (type === 'STATUS'){
-      var pct = parseInt(data, 10) || 50;
-      if (typeof updateHeaderProgress === 'function') updateHeaderProgress(pct, msg);
-      renderFlowCard('status', msg, true);
+      var pct = parseInt(data, 10) || 40;
+      showSlimStatus('Flow Video ' + pct + '%', true);
     } else if (type === 'LOGIN_REQUIRED'){
-      if (typeof updateHeaderProgress === 'function') updateHeaderProgress(0, '');
-      renderFlowCard('status', msg, true);
+      showSlimStatus('Flow Login Needed', true);
     } else if (type === 'NEED_PREVIEW'){
-      renderFlowCard('status', msg, true);
+      showSlimStatus('Check Flow Live', true);
     } else if (type === 'VIDEO_READY' || type === 'VIDEO_URL'){
-      if (typeof updateHeaderProgress === 'function') updateHeaderProgress(100, 'Preview Ready — Awaiting Boss Approval');
-      renderFlowCard('preview', 'Boss, video ban kar ready hai. Preview dekh kar bataiye — kya ye video theek hai? Approve karein, improve karwayein, ya phir se banwayein.', false, data);
-      setTimeout(function(){ if (typeof updateHeaderProgress === 'function') updateHeaderProgress(0, ''); }, 3000);
+      showPreviewModal('Boss, video ready hai. Preview dekh kar Approve, Improve ya Regenerate chunein.', data);
     }
   };
 
-  // Rewire manual "Create in Google Flow (Logged-in Account)" button if Boss ever clicks it
   document.addEventListener('click', function(e){
     var btn = e.target && e.target.closest ? e.target.closest('button') : null;
     if (!btn) return;
-    var label = (btn.innerText || '').toLowerCase();
-    if (label.indexOf('create in google flow') !== -1){
+    if ((btn.innerText || '').toLowerCase().indexOf('create in google flow') !== -1){
       e.preventDefault();
       e.stopPropagation();
       var ta = document.querySelector('#flowPromptInput, #mcpPromptInput, textarea[placeholder*="Flow" i], textarea[placeholder*="Omni" i]');
@@ -3271,18 +3267,14 @@
     }
   }, true);
 
-  // Watch #chatFeed using EXACT Insta RX classes (.msg-row.ai and .msg-row.boss)
   setTimeout(function(){
     var feed = document.getElementById('chatFeed');
     if (!feed) return;
     var lastAiProcessed = '';
     var lastBossProcessed = '';
-
     var obs = new MutationObserver(function(){
       try {
         if (!isVideoCreatorActive()) return;
-
-        // 1. Check Boss review reply (Approve / Improve / Regenerate)
         var bossRows = feed.querySelectorAll('.msg-row.boss .msg-bubble');
         if (bossRows.length){
           var bTxt = (bossRows[bossRows.length - 1].innerText || '').trim();
@@ -3290,38 +3282,23 @@
             lastBossProcessed = bTxt;
             if (window.__FLOW_AWAITING_REVIEW__){
               var low = bTxt.toLowerCase();
-              if (/\b(approve|approved|theek hai|thik hai|perfect|sahi hai|ok done|done|editor)\b/.test(low)){
-                window.bossApproveFlowVideo();
-                return;
-              }
-              if (/\b(phir se|fir se|dobara|regenerate|naya bana|new video|remake)\b/.test(low)){
-                window.bossRegenerateFlowVideo();
-                return;
-              }
-              if (/\b(improve|better|change|badal|lighting|fast|slow|quality|sudhar)\b/.test(low)){
-                window.bossSubmitImprove(bTxt);
-                return;
-              }
+              if (/\b(approve|approved|theek hai|thik hai|perfect|sahi hai|done|editor)\b/.test(low)){ window.bossApproveFlowVideo(); return; }
+              if (/\b(phir se|fir se|dobara|regenerate|naya bana|remake)\b/.test(low)){ window.bossRegenerateFlowVideo(); return; }
+              if (/\b(improve|better|change|badal|lighting|fast|slow|quality)\b/.test(low)){ window.bossSubmitImprove(bTxt); return; }
             }
           }
         }
-
-        // 2. Auto-trigger Google Flow as soon as Video Creator AI finishes replying to Boss's video idea
         var aiRows = feed.querySelectorAll('.msg-row.ai .msg-bubble');
         if (!aiRows.length) return;
         var lastAiText = (aiRows[aiRows.length - 1].innerText || '').trim();
-        if (!lastAiText || lastAiText === lastAiProcessed || lastAiText.length < 35) return;
+        if (!lastAiText || lastAiText === lastAiProcessed || lastAiText.length < 30) return;
         if (lastAiText.indexOf('Ready to script your next Instagram Reel') !== -1) return;
-
         var m = lastAiText.match(/\[FLOW_PROMPT\]([\s\S]*?)\[\/FLOW_PROMPT\]/i);
         var isVideoReply = m || /(?:00:00|scene|hook|reel|video|script|visual|flow|shot|banao|banata|taiyar)/i.test(lastAiText);
         if (!isVideoReply) return;
-
         lastAiProcessed = lastAiText;
         var cleanIdea = lastBossProcessed ? lastBossProcessed.replace(/\d{1,2}:\d{2}\s*(AM|PM)?/gi, '').trim() : '';
-        var visualPrompt = m
-          ? m[1].trim()
-          : ('Cinematic 9:16 vertical Instagram Reel video, dynamic smooth camera movement, crisp studio lighting, engaging storytelling visuals for: ' + (cleanIdea || lastAiText.slice(0, 260)).replace(/\s+/g, ' '));
+        var visualPrompt = m ? m[1].trim() : ('Cinematic 9:16 vertical Instagram Reel video, smooth camera motion, studio lighting, visual storytelling for: ' + (cleanIdea || lastAiText.slice(0, 240)).replace(/\s+/g, ' '));
         window.triggerAutonomousFlowVideo(visualPrompt, cleanIdea || visualPrompt);
       } catch(e){}
     });
@@ -3633,9 +3610,8 @@
 </script>
 <script id="instarx-live-call-mic-patch">
 (function(){
-  if (window.__INSTARX_LIVE_CALL_MIC__) return;
-  window.__INSTARX_LIVE_CALL_MIC__ = true;
-
+  if (window.__INSTARX_LIVE_CALL_SLIM__) return;
+  window.__INSTARX_LIVE_CALL_SLIM__ = true;
   window.__LIVE_CALL_ON__ = false;
 
   function ensureLiveCallButton(){
@@ -3643,28 +3619,36 @@
     var btn = document.createElement('button');
     btn.id = 'instarxLiveCallBtn';
     btn.type = 'button';
-    btn.textContent = 'Live Call: OFF';
-    btn.style.cssText = 'position:fixed;bottom:72px;right:16px;z-index:9998;padding:8px 14px;border-radius:999px;border:1.5px solid rgba(200,30,50,0.42);background:rgba(255,255,255,0.94);color:#b8182b;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(200,30,50,0.14);';
+    btn.textContent = 'Live Call';
+    btn.style.cssText = 'padding:5px 11px;border-radius:999px;border:1px solid rgba(200,30,50,0.36);background:rgba(255,255,255,0.92);color:#b8182b;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;margin-right:6px;';
     btn.onclick = function(){
       if (!window.__LIVE_CALL_ON__){
         window.__LIVE_CALL_ON__ = true;
         btn.style.background = '#c81e32';
         btn.style.color = '#ffffff';
-        btn.textContent = 'Live Call: Listening... (Tap to End)';
-        if (window.AndroidBridge && window.AndroidBridge.startLiveCall){
-          window.AndroidBridge.startLiveCall();
-        }
+        btn.textContent = 'Call Live • End';
+        if (window.AndroidBridge && window.AndroidBridge.startLiveCall) window.AndroidBridge.startLiveCall();
       } else {
         window.__LIVE_CALL_ON__ = false;
-        btn.style.background = 'rgba(255,255,255,0.94)';
+        btn.style.background = 'rgba(255,255,255,0.92)';
         btn.style.color = '#b8182b';
-        btn.textContent = 'Live Call: OFF';
-        if (window.AndroidBridge && window.AndroidBridge.stopLiveCall){
-          window.AndroidBridge.stopLiveCall();
-        }
+        btn.textContent = 'Live Call';
+        if (window.AndroidBridge && window.AndroidBridge.stopLiveCall) window.AndroidBridge.stopLiveCall();
       }
     };
-    document.body.appendChild(btn);
+    var header = document.querySelector('.chat-header');
+    var dotWrap = header && header.querySelector('.dot-menu-wrap, #menuBtn, .menu-btn');
+    if (header && dotWrap && dotWrap.parentNode === header){
+      header.insertBefore(btn, dotWrap);
+    } else if (header){
+      header.appendChild(btn);
+    } else {
+      btn.style.position = 'fixed';
+      btn.style.top = '12px';
+      btn.style.right = '62px';
+      btn.style.zIndex = '9998';
+      document.body.appendChild(btn);
+    }
   }
 
   window.onLiveCallState = function(st){
@@ -3672,17 +3656,17 @@
     if (!btn) return;
     if (st === 'OFF' || st === 'PERMISSION'){
       window.__LIVE_CALL_ON__ = false;
-      btn.style.background = 'rgba(255,255,255,0.94)';
+      btn.style.background = 'rgba(255,255,255,0.92)';
       btn.style.color = '#b8182b';
-      btn.textContent = st === 'PERMISSION' ? 'Allow Mic & Tap Live Call' : 'Live Call: OFF';
+      btn.textContent = st === 'PERMISSION' ? 'Allow Mic' : 'Live Call';
     } else if (st === 'AI_SPEAKING'){
       btn.style.background = '#9e1425';
-      btn.style.color = '#ffffff';
-      btn.textContent = 'Live Call: Team Speaking... (Tap to End)';
+      btn.style.color = '#fff';
+      btn.textContent = 'Team Speaking';
     } else if (st === 'LISTENING'){
       btn.style.background = '#c81e32';
-      btn.style.color = '#ffffff';
-      btn.textContent = 'Live Call: Mic Open (Speak Anytime)';
+      btn.style.color = '#fff';
+      btn.textContent = 'Mic Live • End';
     }
   };
 
@@ -3701,7 +3685,6 @@
     }
   };
 
-  // Sync Always-On Mic pause/resume cleanly with Group Call Audio playback so mic never hears phone speaker
   var lastSpeaking = false;
   setInterval(function(){
     if (!window.__LIVE_CALL_ON__) return;
@@ -3715,7 +3698,7 @@
     }
   }, 300);
 
-  setTimeout(ensureLiveCallButton, 900);
+  setTimeout(ensureLiveCallButton, 800);
 })();
 </script>
 </body>
