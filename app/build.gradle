@@ -33,9 +33,21 @@ chaquopy {
     defaultConfig {
         version "3.11"
         pip {
+            options "--no-deps"
+            install "certifi"
+            install "charset-normalizer"
+            install "idna"
+            install "urllib3"
             install "requests"
-            install "Pillow"
-            install "instagrapi"
+            install "PySocks"
+            install "typing-extensions"
+            install "pytz"
+            install "pydantic==1.10.18"
+            install "pycryptodomex==3.21.0"
+            install "chaquopy-freetype"
+            install "chaquopy-libjpeg"
+            install "Pillow==11.0.0"
+            install "instagrapi==1.16.30"
         }
     }
 }
