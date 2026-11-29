@@ -328,6 +328,50 @@
     }
   </style>
 
+
+  <style id="crisp-ui-outlines-css">
+    .glass, .sidebar, .chat-stage {
+      border: 1.5px solid rgba(185, 19, 61, 0.30) !important;
+      box-shadow:
+        0 10px 26px -10px rgba(147, 16, 50, 0.18),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.94) !important;
+    }
+    .roster-btn {
+      border: 1.2px solid rgba(185, 19, 61, 0.18) !important;
+      background: rgba(255, 255, 255, 0.58) !important;
+    }
+    .roster-btn.active {
+      border: 1.5px solid rgba(147, 16, 50, 0.85) !important;
+      background: linear-gradient(135deg, #ef2b52, #b9133d) !important;
+    }
+    .chat-header {
+      border-bottom: 1.5px solid rgba(185, 19, 61, 0.24) !important;
+    }
+    .msg-row.ai .msg-bubble {
+      border: 1.4px solid rgba(185, 19, 61, 0.26) !important;
+      box-shadow: 0 6px 18px -10px rgba(147, 16, 50, 0.2), inset 0 0 0 1px rgba(255,255,255,0.95) !important;
+    }
+    .msg-row.boss .msg-bubble {
+      border: 1.4px solid rgba(255, 255, 255, 0.52) !important;
+    }
+    .composer {
+      border: 1.6px solid rgba(185, 19, 61, 0.36) !important;
+      box-shadow: 0 6px 18px -10px rgba(147, 16, 50, 0.18) !important;
+    }
+    .dot-menu-btn, .btn-white, .chip-btn, .input-glass, .textarea-glass {
+      border: 1.4px solid rgba(185, 19, 61, 0.28) !important;
+    }
+    .dot-dropdown {
+      border: 1.5px solid rgba(185, 19, 61, 0.32) !important;
+    }
+    .avatar {
+      border: 2px solid rgba(185, 19, 61, 0.45) !important;
+    }
+    .roster-btn.active .avatar {
+      border: 2px solid #ffffff !important;
+    }
+  </style>
+
 </head>
 <body>
   <div id="instaHqSplash" aria-hidden="true">
@@ -2446,6 +2490,33 @@
         setTimeout(function () { t.classList.remove('show'); }, 2500);
       }
 
+      async function fetchWithTimeout(url, opts, ms) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(function () { ctrl.abort(); }, ms || 12000);
+        try {
+          return await fetch(url, Object.assign({}, opts || {}, { signal: ctrl.signal }));
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function searchWikimediaImages(query) {
+        try {
+          const u = 'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=' +
+            encodeURIComponent(query) + '&gsrlimit=6&prop=imageinfo&iiprop=url|thumburl&iiurlwidth=480&format=json&origin=*';
+          const r = await fetchWithTimeout(u, {}, 10000);
+          if (!r.ok) return [];
+          const d = await r.json();
+          const pages = (d && d.query && d.query.pages) ? Object.values(d.query.pages) : [];
+          return pages.map(function (p) {
+            const info = (p.imageinfo && p.imageinfo[0]) || {};
+            return { url: info.thumburl || info.url || '', thumbnail: info.thumburl || info.url || '' };
+          }).filter(function (x) { return x.url && /\.(jpg|jpeg|png|webp)/i.test(x.url); });
+        } catch (e) {
+          return [];
+        }
+      }
+
       function loadToEditor(imgUrl, mode, silent) {
         let srcToUse = imgUrl;
         if (window.AndroidBridge && window.AndroidBridge.downloadImageAsDataUri) {
@@ -2455,6 +2526,7 @@
           } catch (e) {}
         }
         const img = new Image();
+        img.crossOrigin = 'anonymous';
         img.onload = function () {
           window.INSTA_HQ_OVERLAY_IMG = img;
           const sel = document.getElementById('vedOverlayMode');
@@ -2462,9 +2534,9 @@
           if (sel) sel.value = mode;
           if (info) info.textContent = 'Auto-Downloaded & Loaded: ' + (mode === 'bg' ? 'Typography Background' : 'PNG Overlay');
           if (!silent) document.getElementById('videoModal').classList.add('open');
-          toast(silent ? 'AI auto-downloaded best asset into Video Editor' : 'Loaded into Video Editor Studio');
+          toast(silent ? 'Best asset auto-loaded into Video Editor' : 'Loaded into Video Editor Studio');
         };
-        img.onerror = function () { if (!silent) toast('Image host blocked download, try another card'); };
+        img.onerror = function () { if (!silent) toast('Try another image card'); };
         img.src = srcToUse;
       }
 
@@ -2488,78 +2560,84 @@
 
           const aiRow = document.createElement('div');
           aiRow.className = 'msg-row ai';
-          aiRow.innerHTML = '<div class="msg-bubble"><div class="msg-sender"><span>PicsArt &amp; Pinterest AI</span><span class="msg-skill-tag">Auto Searching</span></div><div>Searching, analyzing, and downloading the best asset for Video Editor...</div></div>';
+          aiRow.innerHTML = '<div class="msg-bubble"><div class="msg-sender"><span>PicsArt &amp; Pinterest AI</span><span class="msg-skill-tag">Searching</span></div><div>Finding and downloading best visual assets for Video Editor...</div></div>';
           feed.appendChild(aiRow);
           feed.scrollTop = feed.scrollHeight;
 
-          let cleanQuery = req.replace(/dhundo|banao|chahiye|de do|picsart|pinterest/gi, '').trim() || 'aesthetic typography background';
-          let analysis = 'Maine best matching visual asset khud download karke Video Editor Studio mein load kar diya hai.';
           try {
-            const cfg = JSON.parse(localStorage.getItem(GKEY) || '{}');
-            const keys = (cfg.keys && cfg.keys.length ? cfg.keys : (cfg.apiKey ? [cfg.apiKey] : [])).filter(Boolean);
-            const m = cfg.model || 'gemini-3.8-flash';
-            if (keys.length) {
-              const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(keys[cfg.activeIdx || 0]);
-              const r = await fetch(u, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ role: 'user', parts: [{ text: 'User wants visual assets for Instagram Reel editing: "' + req + '". Reply strictly in 2 lines without emojis:\nQUERY: <3-5 simple English image search keywords>\nNOTE: <2 short Hinglish sentences explaining how Video Editor should use this asset>' }] }]
-                })
-              });
-              if (r.ok) {
-                const d = await r.json();
-                const txt = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map(function (x) { return x.text || ''; }).join('\n');
-                const qm = txt.match(/QUERY:\s*(.+)/i);
-                const nm = txt.match(/NOTE:\s*([\s\S]+)/i);
-                if (qm) cleanQuery = qm[1].trim();
-                if (nm) analysis = nm[1].trim();
-              }
-            }
-          } catch (err) {}
+            let cleanQuery = req.replace(/dhundo|banao|chahiye|de do|picsart|pinterest|ke liye/gi, '').trim() || 'abstract red background';
+            let analysis = 'Maine aapke video ke liye best visual assets nikal kar pehla asset Video Editor Studio mein load kar diya hai.';
 
-          let items = [];
-          if (window.AndroidBridge && window.AndroidBridge.searchImages) {
+            // Optional fast Gemini keyword refine (capped at 8s so it never hangs)
             try {
-              const rawJson = window.AndroidBridge.searchImages(cleanQuery);
-              const parsed = JSON.parse(rawJson || '{}');
-              items = (parsed.results || []).slice(0, 6);
+              const cfg = JSON.parse(localStorage.getItem(GKEY) || '{}');
+              const keys = (cfg.keys && cfg.keys.length ? cfg.keys : (cfg.apiKey ? [cfg.apiKey] : [])).filter(Boolean);
+              const m = cfg.model || 'gemini-3.8-flash';
+              if (keys.length) {
+                const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(keys[cfg.activeIdx || 0]);
+                const r = await fetchWithTimeout(u, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    contents: [{ role: 'user', parts: [{ text: 'Reel visual request: "' + req + '". Reply strictly in 2 lines without emojis:\nQUERY: <2-4 simple English search words>\nNOTE: <1 short Hinglish line for Video Editor>' }] }]
+                  })
+                }, 8000);
+                if (r.ok) {
+                  const d = await r.json();
+                  const txt = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map(function (x) { return x.text || ''; }).join('\n');
+                  const qm = txt.match(/QUERY:\s*(.+)/i);
+                  const nm = txt.match(/NOTE:\s*([\s\S]+)/i);
+                  if (qm) cleanQuery = qm[1].trim();
+                  if (nm) analysis = nm[1].trim();
+                }
+              }
             } catch (err) {}
-          }
 
-          const gridHtml = items.length
-            ? '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;">' +
-                items.map(function (it) {
-                  const thumb = (it.thumbnail || it.url || '').replace(/"/g, '&quot;');
-                  const full = (it.url || it.thumbnail || '').replace(/"/g, '&quot;');
-                  return '<div style="background:rgba(255,255,255,0.92);border:1px solid rgba(185,19,61,0.16);border-radius:11px;padding:5px;display:flex;flex-direction:column;gap:5px;">' +
-                    '<img src="' + thumb + '" alt="" style="width:100%;height:72px;object-fit:cover;border-radius:7px;" />' +
-                    '<div style="display:flex;gap:4px;">' +
-                      '<button type="button" class="btn btn-ruby btn-mini" style="flex:1;padding:4px;font-size:10px;" data-send-bg="' + full + '">As BG</button>' +
-                      '<button type="button" class="btn btn-white btn-mini" style="flex:1;padding:4px;font-size:10px;" data-send-png="' + full + '">As PNG</button>' +
-                    '</div></div>';
-                }).join('') +
-              '</div>'
-            : '<div style="font-size:11.5px;color:#845460;margin-top:6px;">No images matched "' + cleanQuery.replace(/</g, '&lt;') + '". Try simpler English keywords.</div>';
+            // Search images via Wikimedia Commons first (fast, CORS-open, never hangs), fallback to AndroidBridge
+            let items = await searchWikimediaImages(cleanQuery);
+            if (!items.length && window.AndroidBridge && window.AndroidBridge.searchImages) {
+              try {
+                const parsed = JSON.parse(window.AndroidBridge.searchImages(cleanQuery) || '{}');
+                items = (parsed.results || []).slice(0, 6);
+              } catch (err) {}
+            }
 
-          aiRow.innerHTML =
-            '<div class="msg-bubble">' +
-              '<div class="msg-sender"><span>PicsArt &amp; Pinterest AI</span><span class="msg-skill-tag">Auto-Downloaded</span></div>' +
-              '<div>' + analysis.replace(/</g, '&lt;') + '</div>' +
-              gridHtml +
-            '</div>';
+            const gridHtml = items.length
+              ? '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;">' +
+                  items.map(function (it) {
+                    const thumb = (it.thumbnail || it.url || '').replace(/"/g, '&quot;');
+                    const full = (it.url || it.thumbnail || '').replace(/"/g, '&quot;');
+                    return '<div style="background:rgba(255,255,255,0.94);border:1.3px solid rgba(185,19,61,0.26);border-radius:11px;padding:5px;display:flex;flex-direction:column;gap:5px;">' +
+                      '<img src="' + thumb + '" alt="" style="width:100%;height:72px;object-fit:cover;border-radius:7px;" />' +
+                      '<div style="display:flex;gap:4px;">' +
+                        '<button type="button" class="btn btn-ruby btn-mini" style="flex:1;padding:4px;font-size:10px;" data-send-bg="' + full + '">As BG</button>' +
+                        '<button type="button" class="btn btn-white btn-mini" style="flex:1;padding:4px;font-size:10px;" data-send-png="' + full + '">As PNG</button>' +
+                      '</div></div>';
+                  }).join('') +
+                '</div>'
+              : '<div style="font-size:11.5px;color:#845460;margin-top:6px;">No images found for "' + cleanQuery.replace(/</g, '&lt;') + '". Try 2 simple English words like "red abstract background".</div>';
 
-          aiRow.addEventListener('click', function (ev) {
-            const bgB = ev.target.closest('[data-send-bg]');
-            if (bgB) { loadToEditor(bgB.dataset.sendBg, 'bg', false); return; }
-            const pngB = ev.target.closest('[data-send-png]');
-            if (pngB) { loadToEditor(pngB.dataset.sendPng, 'overlay', false); }
-          });
+            aiRow.innerHTML =
+              '<div class="msg-bubble">' +
+                '<div class="msg-sender"><span>PicsArt &amp; Pinterest AI</span><span class="msg-skill-tag">Done</span></div>' +
+                '<div>' + analysis.replace(/</g, '&lt;') + '</div>' +
+                gridHtml +
+              '</div>';
 
-          if (items.length) {
-            const bestUrl = items[0].url || items[0].thumbnail;
-            const autoMode = /png|sticker|overlay|icon/i.test(req) ? 'overlay' : 'bg';
-            if (bestUrl) loadToEditor(bestUrl, autoMode, true);
+            aiRow.addEventListener('click', function (ev) {
+              const bgB = ev.target.closest('[data-send-bg]');
+              if (bgB) { loadToEditor(bgB.dataset.sendBg, 'bg', false); return; }
+              const pngB = ev.target.closest('[data-send-png]');
+              if (pngB) { loadToEditor(pngB.dataset.sendPng, 'overlay', false); }
+            });
+
+            if (items.length) {
+              const bestUrl = items[0].url || items[0].thumbnail;
+              const autoMode = /png|sticker|overlay|icon/i.test(req) ? 'overlay' : 'bg';
+              if (bestUrl) loadToEditor(bestUrl, autoMode, true);
+            }
+          } catch (fatalErr) {
+            aiRow.innerHTML = '<div class="msg-bubble"><div class="msg-sender"><span>PicsArt &amp; Pinterest AI</span><span class="msg-skill-tag">Notice</span></div><div>Search timed out. Check internet and try a 2-word English query.</div></div>';
           }
           feed.scrollTop = feed.scrollHeight;
         }, true);
