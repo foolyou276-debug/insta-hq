@@ -1,5 +1,8 @@
 package com.instahq.app;
 
+import org.json.JSONObject;
+import android.view.Gravity;
+import android.widget.FrameLayout;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
@@ -51,6 +54,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
+    private WebView flowAutoWebView;
+    private FrameLayout flowAutoContainer;
+    private String pendingFlowPrompt = "";
+    private boolean flowAutoRunning = false;
+
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private static final int FILE_CHOOSER_REQ = 1001;
@@ -177,6 +185,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public class AppBridge {
+
+        
+        @android.webkit.JavascriptInterface
+        public void autoCreateFlowVideo(String prompt, String ratio) {
+            startAutonomousFlowVideo(prompt);
+        }
+
+        @android.webkit.JavascriptInterface
+        public void showFlowLivePreview(boolean show) {
+            setFlowPreviewVisible(show);
+        }
 
         @JavascriptInterface
         public void updateProgressNotification(String title, String detail, int progress, int max, boolean done) {
@@ -406,4 +425,98 @@ public class MainActivity extends AppCompatActivity {
             filePathCallback = null;
         }
     }
+
+    private void ensureFlowAutoWebView() {
+        if (flowAutoWebView != null) return;
+        android.view.ViewGroup root = findViewById(android.R.id.content);
+        flowAutoContainer = new FrameLayout(this);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        );
+        flowAutoContainer.setLayoutParams(lp);
+        flowAutoContainer.setVisibility(View.GONE);
+        flowAutoContainer.setBackgroundColor(0xFFFDF5F6);
+
+        flowAutoWebView = new WebView(this);
+        android.webkit.WebSettings ws = flowAutoWebView.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setDatabaseEnabled(true);
+        ws.setMediaPlaybackRequiresUserGesture(false);
+        ws.setUserAgentString("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36");
+        CookieManager cm = CookieManager.getInstance();
+        cm.setAcceptCookie(true);
+        cm.setAcceptThirdPartyCookies(flowAutoWebView, true);
+
+        flowAutoWebView.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void onEvent(final String type, final String msg, final String data) {
+                runOnUiThread(() -> {
+                    if ("LOGIN_REQUIRED".equals(type) || "NEED_PREVIEW".equals(type)) {
+                        if (flowAutoContainer != null) flowAutoContainer.setVisibility(View.VISIBLE);
+                    }
+                    if ("VIDEO_READY".equals(type) || "VIDEO_URL".equals(type)) {
+                        flowAutoRunning = false;
+                        if (flowAutoContainer != null) flowAutoContainer.setVisibility(View.GONE);
+                    }
+                    if (webView != null) {
+                        String jsCall = "if(window.onFlowAutoEvent){window.onFlowAutoEvent("
+                            + JSONObject.quote(type) + ","
+                            + JSONObject.quote(msg) + ","
+                            + JSONObject.quote(data) + ");}";
+                        webView.evaluateJavascript(jsCall, null);
+                    }
+                });
+            }
+        }, "FlowAutoBridge");
+
+        flowAutoWebView.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (flowAutoRunning && pendingFlowPrompt != null && !pendingFlowPrompt.isEmpty()) {
+                    String driver = "\n(function(){\n  if (window.__INSTARX_FLOW_DRIVER__) return;\n  window.__INSTARX_FLOW_DRIVER__ = true;\n  var PROMPT = __PROMPT_JSON__;\n  function emit(type, msg, data){\n    try {\n      if (window.FlowAutoBridge) window.FlowAutoBridge.onEvent(type, String(msg || ''), String(data || ''));\n    } catch(e){}\n  }\n  function isLoginPage(){\n    return location.href.indexOf('accounts.google.com') !== -1 || !!document.querySelector('input[type=\"email\"]');\n  }\n  if (isLoginPage()){\n    emit('LOGIN_REQUIRED', 'Google Account login session expired ya logged in nahi hai. Ek baar Login kar dijiye.', '');\n    return;\n  }\n  emit('STATUS', 'Google Flow open ho gaya. Video Creator AI project start kar raha hai...', '25');\n\n  function setNativeValue(el, val){\n    el.focus();\n    if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {\n      var proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;\n      var desc = Object.getOwnPropertyDescriptor(proto, 'value');\n      if (desc && desc.set) desc.set.call(el, val); else el.value = val;\n      el.dispatchEvent(new Event('input', {bubbles:true}));\n      el.dispatchEvent(new Event('change', {bubbles:true}));\n    } else if (el.isContentEditable) {\n      el.innerText = val;\n      el.dispatchEvent(new InputEvent('input', {bubbles:true, data: val, inputType: 'insertText'}));\n    }\n  }\n\n  function findPromptBox(){\n    var selectors = [\n      'textarea',\n      '[contenteditable=\"true\"][role=\"textbox\"]',\n      '[contenteditable=\"true\"]',\n      'input[type=\"text\"]'\n    ];\n    for (var i=0;i<selectors.length;i++){\n      var list = document.querySelectorAll(selectors[i]);\n      for (var j=0;j<list.length;j++){\n        var el = list[j];\n        var r = el.getBoundingClientRect();\n        if (r.width > 120 && r.height > 20) return el;\n      }\n    }\n    return null;\n  }\n\n  function clickNewProjectIfNeeded(){\n    var btns = document.querySelectorAll('button, a, [role=\"button\"]');\n    for (var i=0;i<btns.length;i++){\n      var t = (btns[i].innerText || btns[i].getAttribute('aria-label') || '').toLowerCase().trim();\n      if (t === 'new project' || t.indexOf('new project') !== -1 || t === '+ new project' || t === 'create with flow' || t === 'get started'){\n        btns[i].click();\n        return true;\n      }\n    }\n    return false;\n  }\n\n  function clickGenerateBtn(){\n    var btns = document.querySelectorAll('button, [role=\"button\"]');\n    for (var i=0;i<btns.length;i++){\n      var b = btns[i];\n      if (b.disabled) continue;\n      var t = (b.innerText || b.getAttribute('aria-label') || b.getAttribute('title') || '').toLowerCase().trim();\n      if (t.indexOf('generate') !== -1 || t.indexOf('create') !== -1 || t === 'send' || t.indexOf('arrow_forward') !== -1 || t.indexOf('submit') !== -1){\n        b.click();\n        return true;\n      }\n    }\n    return false;\n  }\n\n  var step = 0;\n  var existingVideos = new Set(Array.from(document.querySelectorAll('video')).map(function(v){ return v.currentSrc || v.src || ''; }));\n  var pollCount = 0;\n\n  var timer = setInterval(function(){\n    pollCount++;\n    if (isLoginPage()){\n      clearInterval(timer);\n      emit('LOGIN_REQUIRED', 'Google Account login chahiye.', '');\n      return;\n    }\n    if (step === 0){\n      var box = findPromptBox();\n      if (!box){\n        clickNewProjectIfNeeded();\n        if (pollCount > 25){\n          clearInterval(timer);\n          emit('NEED_PREVIEW', 'Google Flow dashboard khula hai. Watch AI Live dabakar 1 baar screen check karein ya New Project tap karein.', '');\n        }\n        return;\n      }\n      setNativeValue(box, PROMPT);\n      emit('STATUS', 'Prompt auto-type ho gaya. Video Creator AI Generate daba raha hai...', '45');\n      step = 1;\n      setTimeout(function(){\n        var clicked = clickGenerateBtn();\n        if (!clicked){\n          box.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', code:'Enter', keyCode:13, which:13, bubbles:true}));\n        }\n        emit('STATUS', 'Google Flow video render kar raha hai (auto-monitoring)...', '65');\n        step = 2;\n      }, 900);\n      return;\n    }\n\n    if (step === 2){\n      var vids = document.querySelectorAll('video');\n      for (var i=0;i<vids.length;i++){\n        var src = vids[i].currentSrc || vids[i].src || '';\n        if (src && !existingVideos.has(src) && (vids[i].readyState >= 2 || src.indexOf('http') === 0 || src.indexOf('blob:') === 0)){\n          clearInterval(timer);\n          emit('STATUS', 'Video ready! Boss preview prepare ho raha hai...', '92');\n          fetch(src).then(function(r){ return r.blob(); }).then(function(blob){\n            var reader = new FileReader();\n            reader.onloadend = function(){\n              emit('VIDEO_READY', 'Google Flow video ready!', reader.result);\n            };\n            reader.readAsDataURL(blob);\n          }).catch(function(){\n            emit('VIDEO_URL', 'Video ban gaya! Direct URL ready.', src);\n          });\n          return;\n        }\n      }\n      if (pollCount % 5 === 0){\n        var pct = Math.min(88, 65 + Math.floor(pollCount / 4));\n        emit('STATUS', 'Google Flow AI video generate kar raha hai... (' + pct + '%)', String(pct));\n      }\n      if (pollCount > 120){\n        clearInterval(timer);\n        emit('NEED_PREVIEW', 'Video render me zyada time lag raha hai. Watch AI Live se Flow check kar sakte hain.', '');\n      }\n    }\n  }, 1500);\n})();\n".replace("__PROMPT_JSON__", JSONObject.quote(pendingFlowPrompt));
+                    view.evaluateJavascript(driver, null);
+                }
+            }
+        });
+
+        android.widget.Button closeBtn = new android.widget.Button(this);
+        closeBtn.setText("Hide Flow (Run in Background)");
+        closeBtn.setTextColor(0xFFFFFFFF);
+        closeBtn.setBackgroundColor(0xFFC81E32);
+        FrameLayout.LayoutParams btnLp = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP | Gravity.END
+        );
+        btnLp.setMargins(16, 16, 16, 16);
+        closeBtn.setLayoutParams(btnLp);
+        closeBtn.setOnClickListener(v -> flowAutoContainer.setVisibility(View.GONE));
+
+        flowAutoContainer.addView(flowAutoWebView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        flowAutoContainer.addView(closeBtn);
+        root.addView(flowAutoContainer);
+    }
+
+    public void startAutonomousFlowVideo(final String prompt) {
+        runOnUiThread(() -> {
+            ensureFlowAutoWebView();
+            pendingFlowPrompt = prompt;
+            flowAutoRunning = true;
+            flowAutoContainer.setVisibility(View.GONE);
+            flowAutoWebView.loadUrl("https://flow.google.com/");
+        });
+    }
+
+    public void setFlowPreviewVisible(final boolean visible) {
+        runOnUiThread(() -> {
+            ensureFlowAutoWebView();
+            flowAutoContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
+        });
+    }
+
 }
