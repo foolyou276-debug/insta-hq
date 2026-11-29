@@ -2645,5 +2645,47 @@
     })();
   </script>
 
+
+  <script id="real-ig-login-bridge-js">
+    (function () {
+      const STATE_KEY = 'insta_hq_v6_custom_dps';
+      const form = document.getElementById('igLoginForm');
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          const uInp = document.getElementById('igUserInput');
+          let handle = uInp ? uInp.value.trim() : '';
+          if (!handle) return;
+          if (!handle.startsWith('@')) handle = '@' + handle;
+          // Allow login even without typing password in local box since official IG login opens next
+          const pInp = document.getElementById('igPassInput');
+          if (pInp && !pInp.value.trim()) pInp.value = 'web-session';
+          setTimeout(function () {
+            if (window.AndroidBridge && window.AndroidBridge.openIgLogin) {
+              window.AndroidBridge.openIgLogin(handle);
+            }
+          }, 120);
+        }, true);
+      }
+
+      window.onIgSessionReady = function (handle) {
+        try {
+          const st = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+          (st.igAccounts || []).forEach(function (a) {
+            if (!handle || a.handle === handle) a.loggedIn = true;
+          });
+          localStorage.setItem(STATE_KEY, JSON.stringify(st));
+        } catch (e) {}
+        const sub = document.getElementById('headerSub');
+        if (sub && handle) sub.textContent = 'Live IG: ' + handle;
+        const t = document.getElementById('toast');
+        if (t) {
+          t.textContent = 'Instagram Live Session Connected: ' + (handle || 'Active');
+          t.classList.add('show');
+          setTimeout(function () { t.classList.remove('show'); }, 2800);
+        }
+      };
+    })();
+  </script>
+
 </body>
 </html>

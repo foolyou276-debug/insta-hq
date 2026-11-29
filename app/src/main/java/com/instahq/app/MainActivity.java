@@ -2,6 +2,10 @@ package com.instahq.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.Button;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ContentValues;
@@ -191,6 +195,54 @@ public class MainActivity extends AppCompatActivity {
             }
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(7701, nb.build());
+        }
+
+
+        @JavascriptInterface
+        public boolean isIgLoggedIn() {
+            String cookies = CookieManager.getInstance().getCookie("https://www.instagram.com");
+            return cookies != null && cookies.contains("sessionid=");
+        }
+
+        @JavascriptInterface
+        public void openIgLogin(final String handle) {
+            runOnUiThread(() -> {
+                final Dialog dlg = new Dialog(MainActivity.this, android.R.style.Theme_Light_NoTitleBar_Fullscreen);
+                LinearLayout box = new LinearLayout(MainActivity.this);
+                box.setOrientation(LinearLayout.VERTICAL);
+
+                Button closeBtn = new Button(MainActivity.this);
+                closeBtn.setText("Back to Insta RX");
+                closeBtn.setOnClickListener(v -> dlg.dismiss());
+                box.addView(closeBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+                WebView igWv = new WebView(MainActivity.this);
+                CookieManager cm = CookieManager.getInstance();
+                cm.setAcceptCookie(true);
+                cm.setAcceptThirdPartyCookies(igWv, true);
+                WebSettings s = igWv.getSettings();
+                s.setJavaScriptEnabled(true);
+                s.setDomStorageEnabled(true);
+
+                igWv.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView view, String url) {
+                        String ck = CookieManager.getInstance().getCookie("https://www.instagram.com");
+                        if (ck != null && ck.contains("sessionid=") && url != null && !url.contains("/accounts/login")) {
+                            CookieManager.getInstance().flush();
+                            String safeH = (handle == null ? "" : handle).replace("'", "");
+                            webView.evaluateJavascript("window.onIgSessionReady && window.onIgSessionReady('" + safeH + "');", null);
+                            Toast.makeText(MainActivity.this, "Instagram Logged In: " + safeH, Toast.LENGTH_SHORT).show();
+                            dlg.dismiss();
+                        }
+                    }
+                });
+
+                igWv.loadUrl("https://www.instagram.com/accounts/login/");
+                box.addView(igWv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                dlg.setContentView(box);
+                dlg.show();
+            });
         }
 
         @JavascriptInterface
