@@ -421,6 +421,7 @@
           <button type="button" class="btn btn-ruby btn-mini" id="openEditorTopBtn" style="display:none; padding:6px 11px;">Open Video Studio</button>
           <button type="button" class="dot-menu-btn" id="dotMenuBtn" aria-label="Sections">⋮</button>
           <div class="dot-dropdown" id="dotDropdown">
+            <button type="button" class="dot-item" data-open="flowMcpModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2"></rect></svg><span>Google Flow MCP</span></span></button>
             <button type="button" class="dot-item" data-open="geminiModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg><span>Gemini Multi-API</span></span></button>
             <button type="button" class="dot-item" data-open="elevenModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line></svg><span>ElevenLabs Voice API</span></span></button>
             <button type="button" class="dot-item" data-open="assetModal"><span style="display:flex;align-items:center;gap:9px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b9133d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg><span>PicsArt &amp; Pinterest Assets</span></span></button>
@@ -2684,6 +2685,148 @@
           setTimeout(function () { t.classList.remove('show'); }, 2800);
         }
       };
+    })();
+  </script>
+
+
+  <!-- SECTION 11: GOOGLE FLOW AI MCP CONNECTOR -->
+  <div class="modal-bg" id="flowMcpModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="serif" style="font-size:20px;">Google Flow AI — MCP Connector</h3>
+        <button class="btn btn-white icon-btn" id="closeFlowMcpBtn" type="button">✕</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <span class="mini-pill-ok">MCP JSON-RPC 2.0 Ready</span>
+        <button class="btn btn-ruby btn-mini" id="openFlowInAppBtn" type="button" style="padding:7px 12px;">Open Google Flow Studio (In-App)</button>
+      </div>
+      <div class="ved-row">
+        <div>
+          <label class="field-lbl" for="flowMcpUrl">Google Flow MCP Server URL</label>
+          <input class="input-glass" id="flowMcpUrl" type="text" placeholder="http://127.0.0.1:8788/mcp or hosted MCP URL" />
+        </div>
+        <div>
+          <label class="field-lbl" for="flowMcpToken">MCP Auth Token (Optional)</label>
+          <input class="input-glass" id="flowMcpToken" type="password" placeholder="Bearer token if required" />
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+        <button class="btn btn-white" id="flowSaveMcpBtn" type="button">Save MCP Config</button>
+        <button class="btn btn-ruby" id="flowTestMcpBtn" type="button">Test &amp; List MCP Tools</button>
+      </div>
+      <div class="ved-row" style="margin-top:8px;">
+        <div>
+          <label class="field-lbl" for="flowToolName">MCP Tool Name</label>
+          <input class="input-glass" id="flowToolName" type="text" value="flow_generate_video" />
+        </div>
+        <div>
+          <label class="field-lbl" for="flowModelSel">Flow Model &amp; Ratio</label>
+          <select class="input-glass" id="flowModelSel">
+            <option value="veo-3.1|9:16">Veo 3.1 (9:16 Reels)</option>
+            <option value="omni-1.2-flash|9:16">Omni 1.2 Flash (9:16 Reels)</option>
+            <option value="nano-banana-pro|9:16">Nano Banana Pro Image (9:16)</option>
+            <option value="veo-3.1|16:9">Veo 3.1 (16:9 Landscape)</option>
+          </select>
+        </div>
+      </div>
+      <label class="field-lbl" for="flowPromptInp">Video / Image Prompt for Google Flow MCP</label>
+      <textarea class="textarea-glass" id="flowPromptInp" style="min-height:76px;" placeholder="Describe the Veo / Omni video or Nano Banana image you want Google Flow MCP to generate..."></textarea>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+        <button class="btn btn-ruby" id="flowRunToolBtn" type="button">Run Flow MCP Tool</button>
+      </div>
+      <pre id="flowMcpLog" style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.9);border:1.2px solid rgba(185,19,61,0.22);font-size:11px;color:#4c1d28;overflow:auto;max-height:140px;white-space:pre-wrap;">Ready. Enter your Google Flow MCP URL or tap Open Google Flow Studio (In-App).</pre>
+    </div>
+  </div>
+
+  <script id="google-flow-mcp-js">
+    (function () {
+      const FKEY = 'insta_rx_flow_mcp_v1';
+      let fcfg = { url: '', token: '' };
+      try { const r = localStorage.getItem(FKEY); if (r) fcfg = Object.assign(fcfg, JSON.parse(r)); } catch (e) {}
+
+      const modal = document.getElementById('flowMcpModal');
+      const logEl = document.getElementById('flowMcpLog');
+
+      function toast(msg) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = msg; t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 2400);
+      }
+
+      document.getElementById('closeFlowMcpBtn').addEventListener('click', function () { modal.classList.remove('open'); });
+      document.querySelector('[data-open="flowMcpModal"]').addEventListener('click', function () {
+        document.getElementById('flowMcpUrl').value = fcfg.url || '';
+        document.getElementById('flowMcpToken').value = fcfg.token || '';
+        modal.classList.add('open');
+      });
+
+      document.getElementById('openFlowInAppBtn').addEventListener('click', function () {
+        if (window.AndroidBridge && window.AndroidBridge.openGoogleFlow) {
+          window.AndroidBridge.openGoogleFlow();
+        } else {
+          window.open('https://flow.google.com/', '_blank');
+        }
+      });
+
+      document.getElementById('flowSaveMcpBtn').addEventListener('click', function () {
+        fcfg.url = document.getElementById('flowMcpUrl').value.trim();
+        fcfg.token = document.getElementById('flowMcpToken').value.trim();
+        try { localStorage.setItem(FKEY, JSON.stringify(fcfg)); } catch (e) {}
+        toast('Google Flow MCP config saved');
+      });
+
+      async function mcpCall(method, params) {
+        const url = document.getElementById('flowMcpUrl').value.trim() || fcfg.url;
+        const tok = document.getElementById('flowMcpToken').value.trim() || fcfg.token;
+        if (!url) throw new Error('Enter a Google Flow MCP Server URL first');
+        const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+        if (tok) headers['Authorization'] = tok.startsWith('Bearer ') ? tok : ('Bearer ' + tok);
+        const ctrl = new AbortController();
+        const tm = setTimeout(function () { ctrl.abort(); }, 15000);
+        try {
+          const r = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            signal: ctrl.signal,
+            body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: method, params: params || {} })
+          });
+          const txt = await r.text();
+          if (!r.ok) throw new Error('HTTP ' + r.status + ': ' + txt.slice(0, 180));
+          return txt;
+        } finally {
+          clearTimeout(tm);
+        }
+      }
+
+      document.getElementById('flowTestMcpBtn').addEventListener('click', async function () {
+        logEl.textContent = 'Connecting to Google Flow MCP (tools/list)...';
+        try {
+          const out = await mcpCall('tools/list', {});
+          logEl.textContent = 'Connected:\n' + out.slice(0, 1400);
+          toast('Google Flow MCP connected');
+        } catch (err) {
+          logEl.textContent = 'MCP Connection Notice: ' + (err.message || err);
+        }
+      });
+
+      document.getElementById('flowRunToolBtn').addEventListener('click', async function () {
+        const toolName = document.getElementById('flowToolName').value.trim() || 'flow_generate_video';
+        const prompt = document.getElementById('flowPromptInp').value.trim();
+        if (!prompt) return toast('Enter a video or image prompt');
+        const parts = document.getElementById('flowModelSel').value.split('|');
+        logEl.textContent = 'Calling MCP tool "' + toolName + '" (' + parts[0] + ', ' + parts[1] + ')...';
+        try {
+          const out = await mcpCall('tools/call', {
+            name: toolName,
+            arguments: { prompt: prompt, model: parts[0], aspect_ratio: parts[1] }
+          });
+          logEl.textContent = 'MCP Result:\n' + out.slice(0, 1800);
+          toast('Flow MCP tool executed');
+        } catch (err) {
+          logEl.textContent = 'MCP Call Error: ' + (err.message || err);
+        }
+      });
     })();
   </script>
 

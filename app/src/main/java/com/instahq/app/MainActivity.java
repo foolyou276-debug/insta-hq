@@ -198,6 +198,36 @@ public class MainActivity extends AppCompatActivity {
         }
 
 
+
+        @JavascriptInterface
+        public void openGoogleFlow() {
+            runOnUiThread(() -> {
+                final Dialog dlg = new Dialog(MainActivity.this, android.R.style.Theme_Light_NoTitleBar_Fullscreen);
+                LinearLayout box = new LinearLayout(MainActivity.this);
+                box.setOrientation(LinearLayout.VERTICAL);
+
+                Button closeBtn = new Button(MainActivity.this);
+                closeBtn.setText("Back to Insta RX");
+                closeBtn.setOnClickListener(v -> dlg.dismiss());
+                box.addView(closeBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+                WebView fwv = new WebView(MainActivity.this);
+                CookieManager cm = CookieManager.getInstance();
+                cm.setAcceptCookie(true);
+                cm.setAcceptThirdPartyCookies(fwv, true);
+                WebSettings s = fwv.getSettings();
+                s.setJavaScriptEnabled(true);
+                s.setDomStorageEnabled(true);
+                s.setMediaPlaybackRequiresUserGesture(false);
+                fwv.setWebViewClient(new WebViewClient());
+                fwv.loadUrl("https://flow.google.com/");
+
+                box.addView(fwv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                dlg.setContentView(box);
+                dlg.show();
+            });
+        }
+
         @JavascriptInterface
         public boolean isIgLoggedIn() {
             String cookies = CookieManager.getInstance().getCookie("https://www.instagram.com");
