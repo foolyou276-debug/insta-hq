@@ -14,6 +14,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
 import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -67,6 +69,7 @@ public class MainActivity extends AppCompatActivity {
         enableFullScreen();
         requestRuntimePermissions();
         createNotificationChannel();
+        if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
 
         webView = new WebView(this);
         setContentView(webView);
@@ -198,6 +201,37 @@ public class MainActivity extends AppCompatActivity {
         }
 
 
+
+
+        @JavascriptInterface
+        public String igEngineLogin(String user, String pass, String totp) {
+            try {
+                return Python.getInstance().getModule("insta_engine")
+                        .callAttr("login_account", user, pass, totp == null ? "" : totp).toString();
+            } catch (Exception e) {
+                return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public String igEngineComments(String user) {
+            try {
+                return Python.getInstance().getModule("insta_engine")
+                        .callAttr("fetch_comments", user).toString();
+            } catch (Exception e) {
+                return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public String igEngineReply(String user, String mediaId, String text) {
+            try {
+                return Python.getInstance().getModule("insta_engine")
+                        .callAttr("reply_comment", user, mediaId, text).toString();
+            } catch (Exception e) {
+                return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+            }
+        }
 
         @JavascriptInterface
         public void openGoogleFlow() {

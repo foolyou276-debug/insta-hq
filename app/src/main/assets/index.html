@@ -2920,5 +2920,32 @@
     })();
   </script>
 
+
+  <script id="chaquopy-instagrapi-js">
+    (function () {
+      const form = document.getElementById('igLoginForm');
+      if (!form) return;
+      form.addEventListener('submit', function () {
+        const u = (document.getElementById('igUserInput').value || '').trim();
+        const p = (document.getElementById('igPassInput').value || '').trim();
+        const t2 = (document.getElementById('ig2faInput').value || '').trim();
+        if (!u || !p || p === 'web-session') return;
+        if (window.AndroidBridge && window.AndroidBridge.igEngineLogin) {
+          setTimeout(function () {
+            try {
+              const res = JSON.parse(window.AndroidBridge.igEngineLogin(u, p, t2) || '{}');
+              const toastEl = document.getElementById('toast');
+              if (toastEl) {
+                toastEl.textContent = res.ok ? ('instagrapi Logged In: ' + res.username) : ('instagrapi: ' + (res.error || 'Check 2FA/Web login'));
+                toastEl.classList.add('show');
+                setTimeout(function () { toastEl.classList.remove('show'); }, 3200);
+              }
+            } catch (e) {}
+          }, 80);
+        }
+      });
+    })();
+  </script>
+
 </body>
 </html>
