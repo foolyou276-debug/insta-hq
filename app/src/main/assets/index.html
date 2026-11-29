@@ -2830,5 +2830,95 @@
     })();
   </script>
 
+
+  <script id="creator-google-flow-binding-js">
+    (function () {
+      const STATE_KEY = 'insta_hq_v6_custom_dps';
+
+      // Equip Video Creator AI with Google Flow MCP skill
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (raw) {
+          const st = JSON.parse(raw);
+          st.skills = st.skills || [];
+          if (!st.skills.some(function (s) { return s.id === 'sk-google-flow-mcp'; })) {
+            st.skills.unshift({
+              id: 'sk-google-flow-mcp',
+              name: 'Google Flow MCP (Veo / Omni)',
+              uploaded: true,
+              content: 'You have direct access to Google Flow MCP (Veo 3.1 & Omni 1.2 Flash) to create 9:16 vertical videos. Always include a clean, ready-to-render [FLOW_PROMPT] visual video generation prompt whenever the Boss asks to create a video.'
+            });
+          }
+          const vc = (st.agents || []).find(function (a) { return a.id === 'ag-creator'; });
+          if (vc) {
+            vc.skills = vc.skills || [];
+            if (vc.skills.indexOf('sk-google-flow-mcp') === -1) vc.skills.unshift('sk-google-flow-mcp');
+            if (vc.prompt.indexOf('Google Flow MCP') === -1) {
+              vc.prompt += ' You also have Google Flow MCP (Veo 3.1 / Omni 1.2 Flash) to create actual videos; include a crisp visual video prompt for Google Flow MCP.';
+            }
+          }
+          localStorage.setItem(STATE_KEY, JSON.stringify(st));
+        }
+      } catch (e) {}
+
+      // Show quick "Google Flow MCP" button in header whenever Video Creator AI is active
+      const wrap = document.querySelector('.dot-menu-wrap');
+      if (wrap && !document.getElementById('creatorFlowTopBtn')) {
+        const fBtn = document.createElement('button');
+        fBtn.type = 'button';
+        fBtn.id = 'creatorFlowTopBtn';
+        fBtn.className = 'btn btn-ruby btn-mini';
+        fBtn.style.cssText = 'display:none;padding:6px 10px;';
+        fBtn.textContent = 'Google Flow MCP';
+        fBtn.addEventListener('click', function () {
+          const m = document.getElementById('flowMcpModal');
+          if (m) m.classList.add('open');
+        });
+        wrap.insertBefore(fBtn, wrap.firstChild);
+      }
+
+      function syncCreatorBtn() {
+        const active = document.querySelector('.roster-btn.active');
+        const btn = document.getElementById('creatorFlowTopBtn');
+        if (btn) btn.style.display = (active && active.dataset.chat === 'ag-creator') ? 'inline-flex' : 'none';
+      }
+
+      document.getElementById('rosterList').addEventListener('click', function () { setTimeout(syncCreatorBtn, 30); });
+      syncCreatorBtn();
+
+      // Attach 1-tap "Create Video in Google Flow MCP" button on Video Creator AI replies
+      function attachFlowButtons() {
+        document.querySelectorAll('#chatFeed .msg-row.ai').forEach(function (row) {
+          if (row.querySelector('.send-to-flow-btn')) return;
+          const senderEl = row.querySelector('.msg-sender span');
+          if (!senderEl || senderEl.textContent.indexOf('Video Creator') === -1) return;
+          const bubble = row.querySelector('.msg-bubble');
+          const txtEl = bubble && bubble.children[1];
+          if (!txtEl) return;
+          const rawTxt = (txtEl.textContent || '').trim();
+          if (rawTxt.length < 30 || rawTxt.indexOf('Ready to script') !== -1) return;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn btn-ruby btn-mini send-to-flow-btn';
+          b.style.cssText = 'margin-top:8px;padding:6px 11px;';
+          b.textContent = 'Create Video in Google Flow MCP';
+          b.addEventListener('click', function () {
+            const inp = document.getElementById('flowPromptInp');
+            if (inp) inp.value = rawTxt.slice(0, 600);
+            const m = document.getElementById('flowMcpModal');
+            if (m) m.classList.add('open');
+          });
+          bubble.appendChild(b);
+        });
+      }
+
+      const feed = document.getElementById('chatFeed');
+      if (feed) {
+        new MutationObserver(attachFlowButtons).observe(feed, { childList: true, subtree: true });
+        attachFlowButtons();
+      }
+    })();
+  </script>
+
 </body>
 </html>
