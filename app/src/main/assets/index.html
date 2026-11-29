@@ -3474,5 +3474,101 @@
   }, 1500);
 })();
 </script>
+<script id="instarx-concise-fastvoice-patch">
+(function(){
+  if (window.__INSTARX_CONCISE_FASTVOICE__) return;
+  window.__INSTARX_CONCISE_FASTVOICE__ = true;
+
+  // 1. Track active audio elements so new reply voice NEVER waits for old audio
+  var activeAudios = [];
+  var OrigAudio = window.Audio;
+  if (OrigAudio) {
+    window.Audio = function(src){
+      stopAllVoices();
+      var a = new OrigAudio(src);
+      activeAudios.push(a);
+      return a;
+    };
+    window.Audio.prototype = OrigAudio.prototype;
+  }
+
+  function stopAllVoices(){
+    try {
+      activeAudios.forEach(function(a){ try { a.pause(); a.currentTime = 0; } catch(e){} });
+      activeAudios = [];
+      document.querySelectorAll('audio').forEach(function(a){ try { a.pause(); a.currentTime = 0; } catch(e){} });
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch(e){}
+  }
+
+  // Stop voice immediately when Boss sends a new message
+  document.addEventListener('submit', function(){ stopAllVoices(); }, true);
+
+  // 2. Intercept Gemini API calls to enforce SHORT, clear Hinglish replies + FAST TTS
+  var origFetch = window.fetch;
+  if (origFetch) {
+    window.fetch = function(input, init){
+      try {
+        var url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+        if (url.indexOf('generativelanguage.googleapis.com') !== -1 && init && typeof init.body === 'string') {
+          var isTts = url.indexOf('-tts') !== -1;
+          var isMedia = url.indexOf('-image') !== -1 || url.indexOf('omni') !== -1;
+
+          if (isTts) {
+            // Keep TTS payload short (max 220 chars) so voice starts in ~1 second instead of waiting
+            stopAllVoices();
+            var ttsBody = JSON.parse(init.body);
+            if (ttsBody.contents && ttsBody.contents[0] && ttsBody.contents[0].parts) {
+              ttsBody.contents[0].parts.forEach(function(p){
+                if (p.text && p.text.length > 260) {
+                  var prefixMatch = p.text.match(/^([^:]{0,120}:\s*)/);
+                  var prefix = prefixMatch ? prefixMatch[1] : '';
+                  var spoken = prefix ? p.text.slice(prefix.length) : p.text;
+                  spoken = spoken.replace(/\[FLOW_PROMPT\][\s\S]*?\[\/FLOW_PROMPT\]/gi, '').replace(/[#*_`]/g, '').trim();
+                  if (spoken.length > 210) {
+                    var cut = spoken.slice(0, 210);
+                    var lastDot = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('?'), cut.lastIndexOf('!'), cut.lastIndexOf('\n'));
+                    spoken = (lastDot > 70 ? cut.slice(0, lastDot + 1) : cut).trim();
+                  }
+                  p.text = prefix + spoken;
+                }
+              });
+            }
+            init = Object.assign({}, init, { body: JSON.stringify(ttsBody) });
+          } else if (!isMedia && url.indexOf(':generateContent') !== -1) {
+            // Enforce SHORT, crisp, easy-to-understand Boss-friendly replies for all AI employees
+            var body = JSON.parse(init.body);
+            var rawStr = init.body.toLowerCase();
+            var wantsLong = rawStr.indexOf('skill_ready') !== -1 || rawStr.indexOf('detail me') !== -1 || rawStr.indexOf('full script') !== -1 || rawStr.indexOf('lamba') !== -1;
+
+            var conciseRule = "\n\nCRITICAL BOSS COMMUNICATION RULE: Reply ONLY in simple, clear Hinglish (Roman Hindi) with ZERO emojis. Keep your answer VERY SHORT and easy to understand — strictly 2 to 4 short lines (maximum 45 to 60 words). Speak directly to Boss like a sharp team member. Do NOT write long paragraphs, essays, or unnecessary explanations unless Boss explicitly asks for full detail.";
+
+            if (body.systemInstruction && body.systemInstruction.parts && body.systemInstruction.parts[0]) {
+              if (body.systemInstruction.parts[0].text.indexOf('CRITICAL BOSS COMMUNICATION RULE') === -1) {
+                body.systemInstruction.parts[0].text += conciseRule;
+              }
+            } else if (body.system_instruction && body.system_instruction.parts && body.system_instruction.parts[0]) {
+              if (body.system_instruction.parts[0].text.indexOf('CRITICAL BOSS COMMUNICATION RULE') === -1) {
+                body.system_instruction.parts[0].text += conciseRule;
+              }
+            } else {
+              body.systemInstruction = { parts: [{ text: conciseRule.trim() }] };
+            }
+
+            if (!wantsLong) {
+              body.generationConfig = body.generationConfig || {};
+              if (!body.generationConfig.maxOutputTokens || body.generationConfig.maxOutputTokens > 260) {
+                body.generationConfig.maxOutputTokens = 260;
+              }
+            }
+            init = Object.assign({}, init, { body: JSON.stringify(body) });
+          }
+        }
+      } catch(e){}
+      return origFetch.call(this, input, init);
+    };
+  }
+})();
+</script>
 </body>
 </html>
