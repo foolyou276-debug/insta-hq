@@ -372,6 +372,55 @@
     }
   </style>
 
+<script id="instarx-hq-name-routing">
+window.__resolveMentionedAgents = function(text, fallbackList) {
+  try {
+    var low = String(text || '').toLowerCase();
+    if (/\b(sab log|sabhi|all team|everyone|puri team|poori team)\b/.test(low) || /सब लोग|पूरी टीम/.test(low)) {
+      return fallbackList;
+    }
+    var aliases = {
+      'ag-editor': ['video editor', 'editor', 'वीडियो एडिटर', 'एडिटर'],
+      'ag-creator': ['video creator', 'creator', 'वीडियो क्रिएटर', 'क्रिएटर'],
+      'ag-researcher': ['researcher', 'research ai', 'रिसर्चर'],
+      'ag-elevenlabs': ['elevenlabs', 'eleven labs', 'voice ai', 'voiceover ai', 'वॉइस एआई', 'इलेवनलैब्स'],
+      'ag-trainer': ['academy trainer', 'trainer', 'coach', 'एकेडमी', 'ट्रेनर', 'कोच'],
+      'ag-caption': ['seo writer', 'post writer', 'caption writer', 'seo ai', 'एसईओ', 'कैप्शन'],
+      'ag-comments': ['comment manager', 'comments ai', 'कमेंट मैनेजर', 'कमेंट'],
+      'ag-skillmaker': ['skill maker', 'स्किल मेकर'],
+      'ag-picsart': ['picsart', 'pinterest', 'पिक्सआर्ट', 'पिंटरेस्ट']
+    };
+    var allAgents = (typeof state !== 'undefined' && state && Array.isArray(state.agents)) ? state.agents : [];
+    var matchedAgents = [];
+    var matchedIds = [];
+    var seen = {};
+    allAgents.forEach(function(ag){
+      if (!ag || seen[ag.id]) return;
+      var nameLow = (ag.name || '').toLowerCase().trim();
+      var shortName = nameLow.replace(/\s+ai$/, '').trim();
+      var keys = (aliases[ag.id] || []).slice();
+      if (nameLow) keys.push(nameLow);
+      if (shortName && shortName.length >= 4) keys.push(shortName);
+      for (var i = 0; i < keys.length; i++){
+        if (keys[i] && low.indexOf(keys[i]) !== -1){
+          matchedAgents.push(ag);
+          matchedIds.push(ag.id);
+          seen[ag.id] = true;
+          break;
+        }
+      }
+    });
+    if (matchedAgents.length === 0) return fallbackList;
+    // Match the same type as fallbackList (array of string IDs OR array of agent objects)
+    if (Array.isArray(fallbackList) && fallbackList.length > 0 && typeof fallbackList[0] === 'string') {
+      return matchedIds;
+    }
+    return matchedAgents;
+  } catch (e) {
+    return fallbackList;
+  }
+};
+</script>
 </head>
 <body>
   <div id="instaHqSplash" aria-hidden="true">
@@ -1026,7 +1075,7 @@
         renderMessages();
 
         const targets = chatId === 'hq'
-          ? [getAgent('ag-researcher'), getAgent('ag-creator'), getAgent('ag-editor')].filter(Boolean)
+          ? window.__resolveMentionedAgents((typeof clean!=='undefined'?clean:(typeof text!=='undefined'?text:(typeof msg!=='undefined'?msg:''))), [getAgent('ag-researcher'), getAgent('ag-creator'), getAgent('ag-editor')].filter(Boolean))
           : [getAgent(chatId)].filter(Boolean);
 
         let shared = '';
