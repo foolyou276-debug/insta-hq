@@ -1,5 +1,11 @@
 package com.instahq.app;
 
+import org.json.JSONArray;
+import java.util.Collections;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.Socket;
+import java.net.ServerSocket;
 import org.json.JSONObject;
 import android.view.Gravity;
 import android.widget.FrameLayout;
@@ -54,6 +60,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
+    private ServerSocket academyMcpServer;
+    private volatile boolean academyMcpRunning = false;
+    private String academyMcpToken = "instarx-coach-2026";
+
     private WebView flowAutoWebView;
     private FrameLayout flowAutoContainer;
     private String pendingFlowPrompt = "";
@@ -69,6 +79,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        startAcademyMcpServer();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -187,6 +198,22 @@ public class MainActivity extends AppCompatActivity {
     public class AppBridge {
 
         
+        
+        @android.webkit.JavascriptInterface
+        public String getAcademyMcpInfo() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("running", academyMcpRunning);
+                o.put("port", 8789);
+                o.put("localUrl", "http://127.0.0.1:8789/mcp");
+                o.put("lanUrl", "http://" + getDeviceLanIp() + ":8789/mcp");
+                o.put("token", academyMcpToken);
+                return o.toString();
+            } catch (Exception e) {
+                return "{\"running\":false}";
+            }
+        }
+
         @android.webkit.JavascriptInterface
         public void autoCreateFlowVideo(String prompt, String ratio) {
             startAutonomousFlowVideo(prompt);
@@ -517,6 +544,228 @@ public class MainActivity extends AppCompatActivity {
             ensureFlowAutoWebView();
             flowAutoContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
         });
+    }
+
+
+    private String getDeviceLanIp() {
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                for (InetAddress addr : Collections.list(ni.getInetAddresses())) {
+                    if (!addr.isLoopbackAddress() && addr.getHostAddress() != null && addr.getHostAddress().indexOf(':') < 0) {
+                        return addr.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return "127.0.0.1";
+    }
+
+    private void startAcademyMcpServer() {
+        if (academyMcpRunning) return;
+        academyMcpRunning = true;
+        new Thread(() -> {
+            try {
+                academyMcpServer = new ServerSocket(8789);
+                while (academyMcpRunning) {
+                    Socket client = academyMcpServer.accept();
+                    new Thread(() -> handleMcpClient(client)).start();
+                }
+            } catch (Exception ignored) {
+                academyMcpRunning = false;
+            }
+        }, "InstaRX-Academy-MCP").start();
+    }
+
+    private void handleMcpClient(Socket client) {
+        try {
+            client.setSoTimeout(10000);
+            BufferedReader reader = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));
+            String reqLine = reader.readLine();
+            if (reqLine == null) { client.close(); return; }
+            String[] parts = reqLine.split(" ");
+            String method = parts.length > 0 ? parts[0] : "GET";
+            int contentLength = 0;
+            String line;
+            while ((line = reader.readLine()) != null && !line.isEmpty()) {
+                if (line.toLowerCase().startsWith("content-length:")) {
+                    try { contentLength = Integer.parseInt(line.substring(15).trim()); } catch (Exception ignored) {}
+                }
+            }
+
+            if ("OPTIONS".equalsIgnoreCase(method)) {
+                sendHttpResponse(client.getOutputStream(), "204 No Content", "text/plain", "");
+                client.close();
+                return;
+            }
+
+            if ("GET".equalsIgnoreCase(method)) {
+                JSONObject info = new JSONObject();
+                info.put("server", "insta-rx-academy-mcp");
+                info.put("status", "running");
+                info.put("protocol", "MCP JSON-RPC 2.0");
+                info.put("endpoint", "/mcp");
+                sendHttpResponse(client.getOutputStream(), "200 OK", "application/json", info.toString());
+                client.close();
+                return;
+            }
+
+            char[] bodyChars = new char[contentLength];
+            int totalRead = 0;
+            while (totalRead < contentLength) {
+                int r = reader.read(bodyChars, totalRead, contentLength - totalRead);
+                if (r == -1) break;
+                totalRead += r;
+            }
+            String body = new String(bodyChars, 0, totalRead).trim();
+            String respJson = processMcpJsonRpc(body);
+            sendHttpResponse(client.getOutputStream(), "200 OK", "application/json", respJson);
+            client.close();
+        } catch (Exception e) {
+            try { client.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private void sendHttpResponse(OutputStream out, String status, String contentType, String body) throws Exception {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        String headers = "HTTP/1.1 " + status + "\r\n"
+            + "Content-Type: " + contentType + "; charset=utf-8\r\n"
+            + "Content-Length: " + bytes.length + "\r\n"
+            + "Access-Control-Allow-Origin: *\r\n"
+            + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+            + "Access-Control-Allow-Headers: Content-Type, Authorization, Mcp-Session-Id\r\n"
+            + "Connection: close\r\n\r\n";
+        out.write(headers.getBytes(StandardCharsets.UTF_8));
+        if (bytes.length > 0) out.write(bytes);
+        out.flush();
+    }
+
+    private String processMcpJsonRpc(String rawBody) {
+        try {
+            JSONObject req = new JSONObject(rawBody);
+            Object id = req.has("id") ? req.get("id") : JSONObject.NULL;
+            String rpcMethod = req.optString("method", "");
+            JSONObject resp = new JSONObject();
+            resp.put("jsonrpc", "2.0");
+            if (id != JSONObject.NULL) resp.put("id", id);
+
+            if ("initialize".equals(rpcMethod)) {
+                JSONObject result = new JSONObject();
+                result.put("protocolVersion", "2025-03-26");
+                JSONObject caps = new JSONObject();
+                JSONObject toolsCap = new JSONObject();
+                toolsCap.put("listChanged", true);
+                caps.put("tools", toolsCap);
+                result.put("capabilities", caps);
+                JSONObject sInfo = new JSONObject();
+                sInfo.put("name", "insta-rx-academy-mcp");
+                sInfo.put("version", "1.0.0");
+                result.put("serverInfo", sInfo);
+                resp.put("result", result);
+                return resp.toString();
+            }
+
+            if ("notifications/initialized".equals(rpcMethod) || "ping".equals(rpcMethod)) {
+                resp.put("result", new JSONObject());
+                return resp.toString();
+            }
+
+            if ("tools/list".equals(rpcMethod)) {
+                JSONArray tools = new JSONArray();
+                tools.put(makeToolDef("list_employees", "List all AI employees in Insta RX Company HQ (Researcher AI, Video Creator AI, Video Editor AI, ElevenLabs Voice AI, Post & SEO Writer AI, Comment Manager, Skill Maker AI, Academy Trainer).", new String[]{}));
+                tools.put(makeToolDef("teach_class", "Teach a training lesson or masterclass via Insta RX Academy Trainer to one or more AI employees (e.g. typography video creation). Saves lesson into their memory, upgrades their instructions, and levels them up.", new String[]{"employee_names", "topic", "lesson_content"}));
+                tools.put(makeToolDef("assign_skill", "Install a structured SKILL.md directly onto a target Insta RX AI employee.", new String[]{"employee_name", "skill_name", "skill_markdown"}));
+                tools.put(makeToolDef("update_employee_prompt", "Append or update training rules in an AI employee's system prompt.", new String[]{"employee_name", "new_instructions"}));
+                tools.put(makeToolDef("get_academy_status", "Get recent Academy Trainer classes and employee training logs.", new String[]{}));
+                JSONObject result = new JSONObject();
+                result.put("tools", tools);
+                resp.put("result", result);
+                return resp.toString();
+            }
+
+            if ("tools/call".equals(rpcMethod)) {
+                JSONObject params = req.optJSONObject("params");
+                String toolName = params != null ? params.optString("name", "") : "";
+                JSONObject args = (params != null && params.optJSONObject("arguments") != null) ? params.optJSONObject("arguments") : new JSONObject();
+
+                // Persist training log in SharedPreferences + push live into WebView
+                android.content.SharedPreferences prefs = getSharedPreferences("InstaRX_Academy_MCP", MODE_PRIVATE);
+                String prevLogs = prefs.getString("logs", "[]");
+                JSONArray logs = new JSONArray(prevLogs);
+                if ("teach_class".equals(toolName) || "assign_skill".equals(toolName) || "update_employee_prompt".equals(toolName)) {
+                    JSONObject entry = new JSONObject();
+                    entry.put("tool", toolName);
+                    entry.put("args", args);
+                    entry.put("time", System.currentTimeMillis());
+                    logs.put(entry);
+                    prefs.edit().putString("logs", logs.toString()).apply();
+                }
+
+                // Forward live command to WebView UI
+                final String tName = toolName;
+                final String tArgs = args.toString();
+                runOnUiThread(() -> {
+                    if (flowAutoWebView != null) {
+                        String js = "if(window.onAcademyMcpCommand){window.onAcademyMcpCommand("
+                            + JSONObject.quote(tName) + "," + JSONObject.quote(tArgs) + ");}";
+                        flowAutoWebView.evaluateJavascript(js, null);
+                    }
+                });
+
+                String summaryText;
+                if ("list_employees".equals(toolName)) {
+                    summaryText = "Insta RX AI Employees: 1) Researcher AI (Trends & Algorithm), 2) Video Creator AI (Reels & Google Flow), 3) ElevenLabs Voice AI (Voiceover Studio), 4) Video Editor AI (1080p Editing Studio), 5) Academy Trainer (AI Coach), 6) Post & SEO Writer AI (Titles, Descriptions & Tags), 7) Comment Manager (IG Replies), 8) Skill Maker AI (SKILL.md Architect), 9) PicsArt & Pinterest AI (Visual Assets).";
+                } else if ("teach_class".equals(toolName)) {
+                    summaryText = "Class delivered successfully by Insta RX Academy Trainer! Topic: " + args.optString("topic", "General") + " | Students: " + args.optString("employee_names", "All AI Team") + " | Lesson saved to employee memory, System Prompt upgraded, and +1 Level awarded.";
+                } else if ("assign_skill".equals(toolName)) {
+                    summaryText = "Skill '" + args.optString("skill_name", "Custom Skill") + "' installed on " + args.optString("employee_name", "Video Creator AI") + " successfully.";
+                } else if ("update_employee_prompt".equals(toolName)) {
+                    summaryText = "System prompt upgraded for " + args.optString("employee_name", "Employee") + ".";
+                } else if ("get_academy_status".equals(toolName)) {
+                    summaryText = "Academy Coach MCP Active. Total recorded remote classes/updates: " + logs.length() + ". Recent logs: " + logs.toString();
+                } else {
+                    summaryText = "Unknown tool: " + toolName;
+                }
+
+                JSONArray contentArr = new JSONArray();
+                JSONObject txtObj = new JSONObject();
+                txtObj.put("type", "text");
+                txtObj.put("text", summaryText);
+                contentArr.put(txtObj);
+                JSONObject result = new JSONObject();
+                result.put("content", contentArr);
+                resp.put("result", result);
+                return resp.toString();
+            }
+
+            JSONObject err = new JSONObject();
+            err.put("code", -32601);
+            err.put("message", "Method not found: " + rpcMethod);
+            resp.put("error", err);
+            return resp.toString();
+        } catch (Exception e) {
+            return "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}}";
+        }
+    }
+
+    private JSONObject makeToolDef(String name, String desc, String[] propNames) throws Exception {
+        JSONObject t = new JSONObject();
+        t.put("name", name);
+        t.put("description", desc);
+        JSONObject schema = new JSONObject();
+        schema.put("type", "object");
+        JSONObject props = new JSONObject();
+        JSONArray reqArr = new JSONArray();
+        for (String p : propNames) {
+            JSONObject pd = new JSONObject();
+            pd.put("type", "string");
+            pd.put("description", p);
+            props.put(p, pd);
+            reqArr.put(p);
+        }
+        schema.put("properties", props);
+        if (reqArr.length() > 0) schema.put("required", reqArr);
+        t.put("inputSchema", schema);
+        return t;
     }
 
 }

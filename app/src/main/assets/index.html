@@ -3293,5 +3293,150 @@
   }, 1200);
 })();
 </script>
+<script id="instarx-academy-mcp-patch">
+(function(){
+  if (window.__INSTARX_ACADEMY_MCP__) return;
+  window.__INSTARX_ACADEMY_MCP__ = true;
+
+  function loadCoachLogs(){
+    try { return JSON.parse(localStorage.getItem('instarx_academy_mcp_logs') || '[]'); } catch(e){ return []; }
+  }
+  function saveCoachLogs(arr){
+    try { localStorage.setItem('instarx_academy_mcp_logs', JSON.stringify(arr.slice(-30))); } catch(e){}
+  }
+
+  window.onAcademyMcpCommand = function(toolName, argsJson){
+    var args = {};
+    try { args = JSON.parse(argsJson || '{}'); } catch(e){}
+    var logs = loadCoachLogs();
+    var now = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+    if (toolName === 'teach_class'){
+      var topic = args.topic || 'AI Masterclass';
+      var students = args.employee_names || 'All AI Team';
+      var lesson = args.lesson_content || '';
+      logs.push({time:now, tool:'Class Taught', title:topic + ' -> ' + students, detail:lesson.slice(0, 260)});
+      saveCoachLogs(logs);
+
+      // Save into shared company memory / localStorage so all AI employees use the taught lesson immediately
+      try {
+        var memKey = 'instarx_academy_lessons';
+        var cur = localStorage.getItem(memKey) || '';
+        localStorage.setItem(memKey, (cur + '\n[ACADEMY CLASS: ' + topic + ' for ' + students + ']\n' + lesson).slice(-8000));
+      } catch(e){}
+
+      if (typeof updateHeaderProgress === 'function'){
+        updateHeaderProgress(100, 'Academy Coach MCP: Taught "' + topic + '" to ' + students);
+        setTimeout(function(){ updateHeaderProgress(0, ''); }, 4000);
+      }
+    } else if (toolName === 'assign_skill'){
+      var sName = args.skill_name || 'Coach Skill';
+      var emp = args.employee_name || 'Video Creator AI';
+      logs.push({time:now, tool:'Skill Installed', title:sName + ' -> ' + emp, detail:(args.skill_markdown || '').slice(0, 220)});
+      saveCoachLogs(logs);
+    } else if (toolName === 'update_employee_prompt'){
+      var emp2 = args.employee_name || 'AI Employee';
+      logs.push({time:now, tool:'Prompt Upgraded', title:emp2, detail:(args.new_instructions || '').slice(0, 220)});
+      saveCoachLogs(logs);
+    }
+    if (document.getElementById('academyMcpModal') && document.getElementById('academyMcpModal').style.display === 'flex'){
+      window.renderAcademyMcpModal();
+    }
+  };
+
+  window.openAcademyMcpModal = function(){
+    var modal = document.getElementById('academyMcpModal');
+    if (!modal){
+      modal = document.createElement('div');
+      modal.id = 'academyMcpModal';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(255,245,246,0.96);backdrop-filter:blur(16px);display:none;flex-direction:column;padding:18px 22px;overflow-y:auto;color:#2a1518;font-family:inherit;';
+      document.body.appendChild(modal);
+    }
+    modal.style.display = 'flex';
+    window.renderAcademyMcpModal();
+  };
+
+  window.renderAcademyMcpModal = function(){
+    var modal = document.getElementById('academyMcpModal');
+    if (!modal) return;
+    var info = {running:false, localUrl:'http://127.0.0.1:8789/mcp', lanUrl:'http://127.0.0.1:8789/mcp', token:'instarx-coach-2026'};
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.getAcademyMcpInfo){
+        info = JSON.parse(window.AndroidBridge.getAcademyMcpInfo());
+      }
+    } catch(e){}
+    var logs = loadCoachLogs().slice().reverse();
+    var logHtml = logs.length ? logs.map(function(l){
+      return '<div style="padding:10px 12px;border-radius:12px;background:#fff;border:1px solid rgba(200,30,50,0.20);margin-bottom:8px;">'
+        + '<div style="font-weight:700;color:#b8182b;font-size:12px;">' + l.tool + ' • ' + l.time + '</div>'
+        + '<div style="font-weight:600;margin-top:2px;font-size:13px;">' + String(l.title).replace(/</g,'&lt;') + '</div>'
+        + '<div style="font-size:12px;color:#5a373c;margin-top:4px;line-height:1.4;">' + String(l.detail).replace(/</g,'&lt;') + '</div>'
+        + '</div>';
+    }).join('') : '<div style="font-size:12px;color:#7a565b;">No remote classes received yet. Connect Claude, ChatGPT, or Gemini to start teaching your AI team.</div>';
+
+    modal.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid rgba(200,30,50,0.18);padding-bottom:12px;margin-bottom:14px;">'
+      + '<div><div style="font-size:18px;font-weight:800;color:#2a1518;">Academy Trainer — Coach MCP Server</div>'
+      + '<div style="font-size:12px;color:#7a454d;margin-top:2px;">Connect Claude, ChatGPT, or Gemini to teach classes directly to your Insta RX AI employees</div></div>'
+      + '<button onclick="document.getElementById(\'academyMcpModal\').style.display=\'none\'" style="width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(200,30,50,0.28);background:#fff;color:#b8182b;font-weight:700;cursor:pointer;">X</button>'
+      + '</div>'
+      + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">'
+      + '<span style="padding:5px 12px;border-radius:999px;background:' + (info.running ? 'rgba(20,140,70,0.12)' : 'rgba(200,30,50,0.10)') + ';color:' + (info.running ? '#116b38' : '#b8182b') + ';border:1px solid ' + (info.running ? 'rgba(20,140,70,0.3)' : 'rgba(200,30,50,0.3)') + ';font-size:12px;font-weight:700;">' + (info.running ? 'MCP Server Running (Port 8789)' : 'MCP Ready in APK') + '</span>'
+      + '<button onclick="window.testLocalAcademyMcp()" style="padding:6px 14px;border-radius:999px;border:none;background:#c81e32;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Test Coach MCP</button>'
+      + '</div>'
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:14px;">'
+      + '<div style="padding:12px;border-radius:14px;background:#fff;border:1.5px solid rgba(200,30,50,0.22);">'
+      + '<div style="font-size:11px;font-weight:700;color:#b8182b;text-transform:uppercase;">Local MCP URL (Same Phone / Tunnel)</div>'
+      + '<div style="font-family:monospace;font-size:13px;margin:6px 0;word-break:break-all;">' + info.localUrl + '</div>'
+      + '<button onclick="navigator.clipboard && navigator.clipboard.writeText(\'' + info.localUrl + '\')" style="padding:5px 10px;border-radius:999px;border:1px solid #c81e32;background:#fff;color:#c81e32;font-size:11px;font-weight:700;cursor:pointer;">Copy Local URL</button>'
+      + '</div>'
+      + '<div style="padding:12px;border-radius:14px;background:#fff;border:1.5px solid rgba(200,30,50,0.22);">'
+      + '<div style="font-size:11px;font-weight:700;color:#b8182b;text-transform:uppercase;">Wi-Fi LAN MCP URL (Laptop / PC)</div>'
+      + '<div style="font-family:monospace;font-size:13px;margin:6px 0;word-break:break-all;">' + info.lanUrl + '</div>'
+      + '<button onclick="navigator.clipboard && navigator.clipboard.writeText(\'' + info.lanUrl + '\')" style="padding:5px 10px;border-radius:999px;border:1px solid #c81e32;background:#fff;color:#c81e32;font-size:11px;font-weight:700;cursor:pointer;">Copy Wi-Fi URL</button>'
+      + '</div>'
+      + '</div>'
+      + '<div style="padding:12px;border-radius:14px;background:rgba(200,30,50,0.05);border:1px solid rgba(200,30,50,0.18);margin-bottom:14px;font-size:12px;line-height:1.5;">'
+      + '<strong>Available MCP Tools for Claude / ChatGPT / Gemini:</strong> list_employees, teach_class, assign_skill, update_employee_prompt, get_academy_status.<br/>'
+      + '<strong>Cloud HTTPS Link (for Claude.ai / ChatGPT / Gemini Web):</strong> Run <span style="font-family:monospace;">cloudflared tunnel --url http://127.0.0.1:8789</span> in Termux and add <span style="font-family:monospace;">/mcp</span> at the end of the generated HTTPS link.'
+      + '</div>'
+      + '<div id="academyMcpTestOut" style="font-size:12px;color:#116b38;margin-bottom:10px;"></div>'
+      + '<div style="font-weight:700;font-size:14px;margin-bottom:8px;">Live Academy Training Log</div>'
+      + logHtml;
+  };
+
+  window.testLocalAcademyMcp = function(){
+    var out = document.getElementById('academyMcpTestOut');
+    if (out) out.textContent = 'Testing MCP handshake...';
+    fetch('http://127.0.0.1:8789/mcp', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({jsonrpc:'2.0', id:1, method:'tools/list', params:{}})
+    }).then(function(r){ return r.json(); }).then(function(j){
+      var names = (j && j.result && j.result.tools) ? j.result.tools.map(function(t){ return t.name; }).join(', ') : 'Connected';
+      if (out) out.textContent = 'Connected! Exposed MCP Tools: ' + names;
+    }).catch(function(e){
+      if (out) out.textContent = 'Test note: ' + e.message;
+    });
+  };
+
+  // Add "Coach MCP" button cleanly in the three-dot menu once DOM is ready
+  setTimeout(function(){
+    var menu = document.querySelector('.dot-menu-dropdown, .menu-dropdown, #dotMenu, #moreMenu');
+    if (menu && !document.getElementById('menuAcademyMcpBtn')){
+      var btn = document.createElement('button');
+      btn.id = 'menuAcademyMcpBtn';
+      btn.className = menu.querySelector('button') ? menu.querySelector('button').className : '';
+      btn.style.cssText = 'width:100%;text-align:left;padding:10px 14px;border:none;background:transparent;color:#2a1518;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;';
+      btn.innerHTML = '<span>Academy Coach MCP</span>';
+      btn.onclick = function(){
+        menu.style.display = 'none';
+        window.openAcademyMcpModal();
+      };
+      menu.insertBefore(btn, menu.firstChild);
+    }
+  }, 1500);
+})();
+</script>
 </body>
 </html>
