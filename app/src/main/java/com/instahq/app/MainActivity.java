@@ -1,5 +1,9 @@
 package com.instahq.app;
 
+import android.os.Looper;
+import android.os.Handler;
+import android.speech.RecognitionListener;
+import android.speech.SpeechRecognizer;
 import org.json.JSONArray;
 import java.util.Collections;
 import java.net.InetAddress;
@@ -60,6 +64,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
+    private SpeechRecognizer liveCallRecognizer;
+    private volatile boolean liveCallActive = false;
+    private volatile boolean liveCallPausedForTts = false;
+    private final Handler liveCallHandler = new Handler(Looper.getMainLooper());
+
     private ServerSocket academyMcpServer;
     private volatile boolean academyMcpRunning = false;
     private String academyMcpToken = "instarx-coach-2026";
@@ -199,6 +208,22 @@ public class MainActivity extends AppCompatActivity {
 
         
         
+        
+        @android.webkit.JavascriptInterface
+        public void startLiveCall() {
+            startContinuousLiveCall();
+        }
+
+        @android.webkit.JavascriptInterface
+        public void stopLiveCall() {
+            stopContinuousLiveCall();
+        }
+
+        @android.webkit.JavascriptInterface
+        public void setLiveCallTtsSpeaking(boolean speaking) {
+            setLiveCallPausedForTts(speaking);
+        }
+
         @android.webkit.JavascriptInterface
         public String getAcademyMcpInfo() {
             try {
@@ -766,6 +791,108 @@ public class MainActivity extends AppCompatActivity {
         if (reqArr.length() > 0) schema.put("required", reqArr);
         t.put("inputSchema", schema);
         return t;
+    }
+
+
+    private void restartLiveCallListening(long delayMs) {
+        liveCallHandler.removeCallbacksAndMessages(null);
+        liveCallHandler.postDelayed(() -> {
+            if (!liveCallActive || liveCallPausedForTts) return;
+            try {
+                if (liveCallRecognizer == null) {
+                    liveCallRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+                    liveCallRecognizer.setRecognitionListener(new RecognitionListener() {
+                        @Override public void onReadyForSpeech(android.os.Bundle params) {
+                            emitLiveCallState("LISTENING");
+                        }
+                        @Override public void onBeginningOfSpeech() {}
+                        @Override public void onRmsChanged(float rmsdB) {}
+                        @Override public void onBufferReceived(byte[] buffer) {}
+                        @Override public void onEndOfSpeech() {}
+                        @Override public void onError(int error) {
+                            if (liveCallActive && !liveCallPausedForTts) {
+                                restartLiveCallListening(700);
+                            }
+                        }
+                        @Override public void onResults(android.os.Bundle results) {
+                            ArrayList<String> matches = results != null ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) : null;
+                            if (matches != null && !matches.isEmpty()) {
+                                String spoken = matches.get(0);
+                                if (spoken != null && !spoken.trim().isEmpty() && flowAutoWebView != null) {
+                                    String js = "if(window.onLiveCallSpeech){window.onLiveCallSpeech(" + JSONObject.quote(spoken.trim()) + ");}";
+                                    flowAutoWebView.evaluateJavascript(js, null);
+                                }
+                            }
+                            if (liveCallActive && !liveCallPausedForTts) {
+                                restartLiveCallListening(600);
+                            }
+                        }
+                        @Override public void onPartialResults(android.os.Bundle partialResults) {}
+                        @Override public void onEvent(int eventType, android.os.Bundle params) {}
+                    });
+                }
+                android.content.Intent intent = new android.content.Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                liveCallRecognizer.startListening(intent);
+            } catch (Exception e) {
+                if (liveCallActive && !liveCallPausedForTts) restartLiveCallListening(1200);
+            }
+        }, delayMs);
+    }
+
+    private void emitLiveCallState(String state) {
+        runOnUiThread(() -> {
+            if (flowAutoWebView != null) {
+                flowAutoWebView.evaluateJavascript("if(window.onLiveCallState){window.onLiveCallState(" + JSONObject.quote(state) + ");}", null);
+            }
+        });
+    }
+
+    public void startContinuousLiveCall() {
+        runOnUiThread(() -> {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                androidx.core.app.ActivityCompat.requestPermissions(this, new String[]{android.Manifest.permission.RECORD_AUDIO}, 1001);
+                emitLiveCallState("PERMISSION");
+                return;
+            }
+            liveCallActive = true;
+            liveCallPausedForTts = false;
+            emitLiveCallState("LISTENING");
+            restartLiveCallListening(150);
+        });
+    }
+
+    public void stopContinuousLiveCall() {
+        runOnUiThread(() -> {
+            liveCallActive = false;
+            liveCallPausedForTts = false;
+            liveCallHandler.removeCallbacksAndMessages(null);
+            if (liveCallRecognizer != null) {
+                try { liveCallRecognizer.stopListening(); liveCallRecognizer.destroy(); } catch (Exception ignored) {}
+                liveCallRecognizer = null;
+            }
+            emitLiveCallState("OFF");
+        });
+    }
+
+    public void setLiveCallPausedForTts(boolean paused) {
+        runOnUiThread(() -> {
+            liveCallPausedForTts = paused;
+            if (!liveCallActive) return;
+            if (paused) {
+                liveCallHandler.removeCallbacksAndMessages(null);
+                if (liveCallRecognizer != null) {
+                    try { liveCallRecognizer.cancel(); } catch (Exception ignored) {}
+                }
+                emitLiveCallState("AI_SPEAKING");
+            } else {
+                emitLiveCallState("LISTENING");
+                restartLiveCallListening(350);
+            }
+        });
     }
 
 }

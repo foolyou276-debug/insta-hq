@@ -3631,5 +3631,92 @@
   }
 })();
 </script>
+<script id="instarx-live-call-mic-patch">
+(function(){
+  if (window.__INSTARX_LIVE_CALL_MIC__) return;
+  window.__INSTARX_LIVE_CALL_MIC__ = true;
+
+  window.__LIVE_CALL_ON__ = false;
+
+  function ensureLiveCallButton(){
+    if (document.getElementById('instarxLiveCallBtn')) return;
+    var btn = document.createElement('button');
+    btn.id = 'instarxLiveCallBtn';
+    btn.type = 'button';
+    btn.textContent = 'Live Call: OFF';
+    btn.style.cssText = 'position:fixed;bottom:72px;right:16px;z-index:9998;padding:8px 14px;border-radius:999px;border:1.5px solid rgba(200,30,50,0.42);background:rgba(255,255,255,0.94);color:#b8182b;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(200,30,50,0.14);';
+    btn.onclick = function(){
+      if (!window.__LIVE_CALL_ON__){
+        window.__LIVE_CALL_ON__ = true;
+        btn.style.background = '#c81e32';
+        btn.style.color = '#ffffff';
+        btn.textContent = 'Live Call: Listening... (Tap to End)';
+        if (window.AndroidBridge && window.AndroidBridge.startLiveCall){
+          window.AndroidBridge.startLiveCall();
+        }
+      } else {
+        window.__LIVE_CALL_ON__ = false;
+        btn.style.background = 'rgba(255,255,255,0.94)';
+        btn.style.color = '#b8182b';
+        btn.textContent = 'Live Call: OFF';
+        if (window.AndroidBridge && window.AndroidBridge.stopLiveCall){
+          window.AndroidBridge.stopLiveCall();
+        }
+      }
+    };
+    document.body.appendChild(btn);
+  }
+
+  window.onLiveCallState = function(st){
+    var btn = document.getElementById('instarxLiveCallBtn');
+    if (!btn) return;
+    if (st === 'OFF' || st === 'PERMISSION'){
+      window.__LIVE_CALL_ON__ = false;
+      btn.style.background = 'rgba(255,255,255,0.94)';
+      btn.style.color = '#b8182b';
+      btn.textContent = st === 'PERMISSION' ? 'Allow Mic & Tap Live Call' : 'Live Call: OFF';
+    } else if (st === 'AI_SPEAKING'){
+      btn.style.background = '#9e1425';
+      btn.style.color = '#ffffff';
+      btn.textContent = 'Live Call: Team Speaking... (Tap to End)';
+    } else if (st === 'LISTENING'){
+      btn.style.background = '#c81e32';
+      btn.style.color = '#ffffff';
+      btn.textContent = 'Live Call: Mic Open (Speak Anytime)';
+    }
+  };
+
+  window.onLiveCallSpeech = function(spokenText){
+    if (!spokenText || !spokenText.trim()) return;
+    var inp = document.getElementById('chatInput') || document.querySelector('input[type="text"], textarea');
+    var form = document.getElementById('chatForm');
+    if (!inp) return;
+    inp.value = spokenText.trim();
+    inp.dispatchEvent(new Event('input', {bubbles:true}));
+    if (form){
+      form.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+    } else {
+      var sendBtn = document.querySelector('button[type="submit"], #sendBtn');
+      if (sendBtn) sendBtn.click();
+    }
+  };
+
+  // Sync Always-On Mic pause/resume cleanly with Group Call Audio playback so mic never hears phone speaker
+  var lastSpeaking = false;
+  setInterval(function(){
+    if (!window.__LIVE_CALL_ON__) return;
+    var pill = document.getElementById('instarxCallPill');
+    var aiTalking = !!(pill && pill.style.display !== 'none');
+    if (aiTalking !== lastSpeaking){
+      lastSpeaking = aiTalking;
+      if (window.AndroidBridge && window.AndroidBridge.setLiveCallTtsSpeaking){
+        window.AndroidBridge.setLiveCallTtsSpeaking(aiTalking);
+      }
+    }
+  }, 300);
+
+  setTimeout(ensureLiveCallButton, 900);
+})();
+</script>
 </body>
 </html>
