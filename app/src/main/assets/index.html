@@ -2689,146 +2689,7 @@
   </script>
 
 
-  <!-- SECTION 11: GOOGLE FLOW AI MCP CONNECTOR -->
-  <div class="modal-bg" id="flowMcpModal" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3 class="serif" style="font-size:20px;">Google Flow AI — MCP Connector</h3>
-        <button class="btn btn-white icon-btn" id="closeFlowMcpBtn" type="button">✕</button>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-        <span class="mini-pill-ok">MCP JSON-RPC 2.0 Ready</span>
-        <button class="btn btn-ruby btn-mini" id="openFlowInAppBtn" type="button" style="padding:7px 12px;">Open Google Flow Studio (In-App)</button>
-      </div>
-      <div class="ved-row">
-        <div>
-          <label class="field-lbl" for="flowMcpUrl">Google Flow MCP Server URL</label>
-          <input class="input-glass" id="flowMcpUrl" type="text" placeholder="http://127.0.0.1:8788/mcp or hosted MCP URL" />
-        </div>
-        <div>
-          <label class="field-lbl" for="flowMcpToken">MCP Auth Token (Optional)</label>
-          <input class="input-glass" id="flowMcpToken" type="password" placeholder="Bearer token if required" />
-        </div>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-        <button class="btn btn-white" id="flowSaveMcpBtn" type="button">Save MCP Config</button>
-        <button class="btn btn-ruby" id="flowTestMcpBtn" type="button">Test &amp; List MCP Tools</button>
-      </div>
-      <div class="ved-row" style="margin-top:8px;">
-        <div>
-          <label class="field-lbl" for="flowToolName">MCP Tool Name</label>
-          <input class="input-glass" id="flowToolName" type="text" value="flow_generate_video" />
-        </div>
-        <div>
-          <label class="field-lbl" for="flowModelSel">Flow Model &amp; Ratio</label>
-          <select class="input-glass" id="flowModelSel">
-            <option value="veo-3.1|9:16">Veo 3.1 (9:16 Reels)</option>
-            <option value="omni-1.2-flash|9:16">Omni 1.2 Flash (9:16 Reels)</option>
-            <option value="nano-banana-pro|9:16">Nano Banana Pro Image (9:16)</option>
-            <option value="veo-3.1|16:9">Veo 3.1 (16:9 Landscape)</option>
-          </select>
-        </div>
-      </div>
-      <label class="field-lbl" for="flowPromptInp">Video / Image Prompt for Google Flow MCP</label>
-      <textarea class="textarea-glass" id="flowPromptInp" style="min-height:76px;" placeholder="Describe the Veo / Omni video or Nano Banana image you want Google Flow MCP to generate..."></textarea>
-      <div style="display:flex;justify-content:flex-end;margin-top:8px;">
-        <button class="btn btn-ruby" id="flowRunToolBtn" type="button">Run Flow MCP Tool</button>
-      </div>
-      <pre id="flowMcpLog" style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.9);border:1.2px solid rgba(185,19,61,0.22);font-size:11px;color:#4c1d28;overflow:auto;max-height:140px;white-space:pre-wrap;">Ready. Enter your Google Flow MCP URL or tap Open Google Flow Studio (In-App).</pre>
-    </div>
-  </div>
-
-  <script id="google-flow-mcp-js">
-    (function () {
-      const FKEY = 'insta_rx_flow_mcp_v1';
-      let fcfg = { url: '', token: '' };
-      try { const r = localStorage.getItem(FKEY); if (r) fcfg = Object.assign(fcfg, JSON.parse(r)); } catch (e) {}
-
-      const modal = document.getElementById('flowMcpModal');
-      const logEl = document.getElementById('flowMcpLog');
-
-      function toast(msg) {
-        const t = document.getElementById('toast');
-        if (!t) return;
-        t.textContent = msg; t.classList.add('show');
-        setTimeout(function () { t.classList.remove('show'); }, 2400);
-      }
-
-      document.getElementById('closeFlowMcpBtn').addEventListener('click', function () { modal.classList.remove('open'); });
-      document.querySelector('[data-open="flowMcpModal"]').addEventListener('click', function () {
-        document.getElementById('flowMcpUrl').value = fcfg.url || '';
-        document.getElementById('flowMcpToken').value = fcfg.token || '';
-        modal.classList.add('open');
-      });
-
-      document.getElementById('openFlowInAppBtn').addEventListener('click', function () {
-        if (window.AndroidBridge && window.AndroidBridge.openGoogleFlow) {
-          window.AndroidBridge.openGoogleFlow();
-        } else {
-          window.open('https://flow.google.com/', '_blank');
-        }
-      });
-
-      document.getElementById('flowSaveMcpBtn').addEventListener('click', function () {
-        fcfg.url = document.getElementById('flowMcpUrl').value.trim();
-        fcfg.token = document.getElementById('flowMcpToken').value.trim();
-        try { localStorage.setItem(FKEY, JSON.stringify(fcfg)); } catch (e) {}
-        toast('Google Flow MCP config saved');
-      });
-
-      async function mcpCall(method, params) {
-        const url = document.getElementById('flowMcpUrl').value.trim() || fcfg.url;
-        const tok = document.getElementById('flowMcpToken').value.trim() || fcfg.token;
-        if (!url) throw new Error('Enter a Google Flow MCP Server URL first');
-        const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
-        if (tok) headers['Authorization'] = tok.startsWith('Bearer ') ? tok : ('Bearer ' + tok);
-        const ctrl = new AbortController();
-        const tm = setTimeout(function () { ctrl.abort(); }, 15000);
-        try {
-          const r = await fetch(url, {
-            method: 'POST',
-            headers: headers,
-            signal: ctrl.signal,
-            body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: method, params: params || {} })
-          });
-          const txt = await r.text();
-          if (!r.ok) throw new Error('HTTP ' + r.status + ': ' + txt.slice(0, 180));
-          return txt;
-        } finally {
-          clearTimeout(tm);
-        }
-      }
-
-      document.getElementById('flowTestMcpBtn').addEventListener('click', async function () {
-        logEl.textContent = 'Connecting to Google Flow MCP (tools/list)...';
-        try {
-          const out = await mcpCall('tools/list', {});
-          logEl.textContent = 'Connected:\n' + out.slice(0, 1400);
-          toast('Google Flow MCP connected');
-        } catch (err) {
-          logEl.textContent = 'MCP Connection Notice: ' + (err.message || err);
-        }
-      });
-
-      document.getElementById('flowRunToolBtn').addEventListener('click', async function () {
-        const toolName = document.getElementById('flowToolName').value.trim() || 'flow_generate_video';
-        const prompt = document.getElementById('flowPromptInp').value.trim();
-        if (!prompt) return toast('Enter a video or image prompt');
-        const parts = document.getElementById('flowModelSel').value.split('|');
-        logEl.textContent = 'Calling MCP tool "' + toolName + '" (' + parts[0] + ', ' + parts[1] + ')...';
-        try {
-          const out = await mcpCall('tools/call', {
-            name: toolName,
-            arguments: { prompt: prompt, model: parts[0], aspect_ratio: parts[1] }
-          });
-          logEl.textContent = 'MCP Result:\n' + out.slice(0, 1800);
-          toast('Flow MCP tool executed');
-        } catch (err) {
-          logEl.textContent = 'MCP Call Error: ' + (err.message || err);
-        }
-      });
-    })();
-  </script>
+  
 
 
   <script id="creator-google-flow-binding-js">
@@ -2947,5 +2808,118 @@
     })();
   </script>
 
+<!-- SECTION 11: BUILT-IN GOOGLE FLOW ENGINE -->
+  <div class="modal-bg" id="flowMcpModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="serif" style="font-size:20px;">Google Flow AI — Built-in Studio</h3>
+        <button class="btn btn-white icon-btn" id="closeFlowMcpBtn" type="button">✕</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <span class="mini-pill-ok">Google Flow Engine Pre-Installed</span>
+        <button class="btn btn-white btn-mini" id="openFlowInAppBtn" type="button" style="padding:7px 12px;">Add / Login Google Account</button>
+      </div>
+      <label class="field-lbl" for="flowModelSel">Video / Image Model</label>
+      <select class="input-glass" id="flowModelSel">
+        <option value="gemini-omni-1.2-flash">Omni 1.2 Flash (9:16 Reels Video)</option>
+        <option value="veo-3.1">Veo 3.1 (Google Flow Subscription)</option>
+        <option value="gemini-3.1-flash-image">Nano Banana 2 (9:16 Visual / BG)</option>
+      </select>
+      <label class="field-lbl" for="flowPromptInp">Video / Scene Prompt (Auto-filled from Video Creator AI)</label>
+      <textarea class="textarea-glass" id="flowPromptInp" style="min-height:95px;" placeholder="Describe the video scene you want Google Flow to create..."></textarea>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn btn-white" id="flowApiGenBtn" type="button">Generate via Gemini Key</button>
+        <button class="btn btn-ruby" id="flowLaunchWithPromptBtn" type="button">Create in Google Flow (Logged-in Account)</button>
+      </div>
+      <div id="flowMediaOut" style="margin-top:10px;"></div>
+      <pre id="flowMcpLog" style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.92);border:1.3px solid rgba(185,19,61,0.24);font-size:11.5px;color:#4c1d28;overflow:auto;max-height:130px;white-space:pre-wrap;">Built-in Google Flow ready. Tap Add / Login Google Account once, then create videos directly.</pre>
+    </div>
+  </div>
+
+  <script id="google-flow-mcp-js">
+    (function () {
+      const GKEY = 'insta_hq_gemini_cfg_v1';
+      const modal = document.getElementById('flowMcpModal');
+      const logEl = document.getElementById('flowMcpLog');
+      const outEl = document.getElementById('flowMediaOut');
+
+      function toast(msg) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = msg; t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 2600);
+      }
+
+      document.getElementById('closeFlowMcpBtn').addEventListener('click', function () { modal.classList.remove('open'); });
+      document.querySelector('[data-open="flowMcpModal"]').addEventListener('click', function () { modal.classList.add('open'); });
+
+      function launchFlowStudio() {
+        if (window.AndroidBridge && window.AndroidBridge.openGoogleFlow) {
+          window.AndroidBridge.openGoogleFlow();
+        } else {
+          window.open('https://flow.google.com/', '_blank');
+        }
+      }
+
+      document.getElementById('openFlowInAppBtn').addEventListener('click', launchFlowStudio);
+
+      document.getElementById('flowLaunchWithPromptBtn').addEventListener('click', function () {
+        const prompt = document.getElementById('flowPromptInp').value.trim();
+        if (prompt && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(prompt).catch(function () {});
+          toast('Prompt copied — paste inside Google Flow to generate');
+        }
+        logEl.textContent = 'Opening your logged-in Google Flow Studio inside Insta RX...';
+        launchFlowStudio();
+      });
+
+      document.getElementById('flowApiGenBtn').addEventListener('click', async function () {
+        const prompt = document.getElementById('flowPromptInp').value.trim();
+        const model = document.getElementById('flowModelSel').value;
+        if (!prompt) return toast('Enter a video or image prompt first');
+        if (model === 'veo-3.1') {
+          document.getElementById('flowLaunchWithPromptBtn').click();
+          return;
+        }
+        let keys = [];
+        let activeIdx = 0;
+        try {
+          const c = JSON.parse(localStorage.getItem(GKEY) || '{}');
+          keys = (c.keys && c.keys.length ? c.keys : (c.apiKey ? [c.apiKey] : [])).filter(Boolean);
+          activeIdx = c.activeIdx || 0;
+        } catch (e) {}
+        if (!keys.length) return toast('Add a Gemini API key first, or use Create in Google Flow');
+
+        logEl.textContent = 'Generating via built-in ' + model + '...';
+        outEl.innerHTML = '';
+        try {
+          const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(keys[activeIdx % keys.length]);
+          const r = await fetch(u, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] })
+          });
+          const d = await r.json();
+          if (!r.ok) throw new Error((d && d.error && d.error.message) ? d.error.message : ('HTTP ' + r.status));
+          const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+          const media = parts.find(function (p) { return p.inlineData && p.inlineData.data; });
+          if (media) {
+            const mime = media.inlineData.mimeType || 'image/png';
+            const src = 'data:' + mime + ';base64,' + media.inlineData.data;
+            if (mime.startsWith('video/')) {
+              outEl.innerHTML = '<video controls playsinline src="' + src + '" style="width:100%;max-height:220px;border-radius:12px;"></video>';
+            } else {
+              outEl.innerHTML = '<img src="' + src + '" style="max-width:100%;max-height:220px;border-radius:12px;" />';
+            }
+            logEl.textContent = 'Generated successfully via ' + model + '.';
+          } else {
+            logEl.textContent = parts.map(function (p) { return p.text || ''; }).join('\n') || 'Done.';
+          }
+        } catch (err) {
+          logEl.textContent = 'API Notice: ' + (err.message || err) + '\nTip: Tap "Create in Google Flow (Logged-in Account)" to use your Google Flow subscription directly.';
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
